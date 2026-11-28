@@ -188,7 +188,7 @@ const FeaturedProperties = ({ filters, onResetFilters }) => {
 
                   {/* Title & Subtitle */}
                   <h3 className="text-slate-900 font-bold text-xs md:text-sm mb-0.5 leading-snug line-clamp-1">
-                    {property.society}{property.city ? `, ${property.city}` : ''}
+                    {property.location || [property.society, property.city].filter(Boolean).join(', ')}
                   </h3>
                   <p className="text-slate-800 font-semibold text-[11px] mb-2 line-clamp-1">
                     {Number(property.property_size)} {property.size_uom} {property.property_type}

@@ -3,7 +3,14 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ChevronRight } from 'lucide-react';
 import PropertyForm from './components/PropertyForm';
-import { getCustomerPropertyDetail, updateCustomerProperty } from '../../../Services/customer.services';
+import { 
+  getCustomerPropertyDetail, 
+  updateCustomerProperty,
+  uploadCustomerPropertyPictures,
+  uploadCustomerPropertyVideo,
+  deleteCustomerPropertyPicture,
+  deleteCustomerPropertyVideo
+} from '../../../Services/customer.services';
 
 const CustomerPropertyEdit = () => {
   const { propertyId } = useParams();
@@ -21,7 +28,7 @@ const CustomerPropertyEdit = () => {
         setLoading(true);
         const res = await getCustomerPropertyDetail(propertyId);
         if (res.success && res.data) {
-          const { property: p, location: l, amenities: a } = res.data;
+          const { property: p, location: l, amenities: a, pictures: pics, video: vid } = res.data;
           
           // Map backend snake_case to PropertyForm camelCase initialData
           const mappedData = {
@@ -75,7 +82,24 @@ const CustomerPropertyEdit = () => {
             propertyDescription: p.property_description || '',
             
             amenities: a ? a.map(am => am.amenity_description) : [],
-            formattedId: p.formatted_id
+            formattedId: p.formatted_id,
+
+            media: {
+              pictures: (pics || []).map(pic => ({
+                id: pic.property_picture_id,
+                url: pic.picture_url,
+                name: pic.picture_description || 'Property Picture',
+                isExisting: true
+              })),
+              videos: vid ? [{
+                id: vid.property_video_id,
+                url: vid.video_url,
+                name: vid.video_description || (vid.video_url ? vid.video_url.split('/').pop() : 'Property Video'),
+                isExisting: true
+              }] : [],
+              deletedPictureIds: [],
+              deletedVideoIds: []
+            }
           };
           setProperty(mappedData);
         } else {
@@ -149,6 +173,52 @@ const CustomerPropertyEdit = () => {
 
       const res = await updateCustomerProperty(propertyId, payload);
       if (res.success) {
+        // 2. Handle picture deletions
+        const deletedPictureIds = formData.media?.deletedPictureIds || [];
+        for (const picId of deletedPictureIds) {
+          try {
+            await deleteCustomerPropertyPicture(propertyId, picId);
+          } catch (delPicErr) {
+            console.error(`Failed to delete picture ${picId}:`, delPicErr);
+          }
+        }
+
+        // 3. Handle video deletions
+        const deletedVideoIds = formData.media?.deletedVideoIds || [];
+        if (deletedVideoIds.length > 0) {
+          try {
+            await deleteCustomerPropertyVideo(propertyId);
+          } catch (delVidErr) {
+            console.error('Failed to delete video:', delVidErr);
+          }
+        }
+
+        // 4. Handle new pictures upload
+        const newPictureFiles = (formData.media?.pictures || [])
+          .map(p => (p.file instanceof File ? p.file : null))
+          .filter(Boolean);
+
+        if (newPictureFiles.length > 0) {
+          try {
+            await uploadCustomerPropertyPictures(propertyId, newPictureFiles);
+          } catch (picUploadErr) {
+            console.error('Failed to upload new pictures:', picUploadErr);
+          }
+        }
+
+        // 5. Handle new video upload
+        const newVideoFiles = (formData.media?.videos || [])
+          .map(v => (v.file instanceof File ? v.file : null))
+          .filter(Boolean);
+
+        if (newVideoFiles.length > 0) {
+          try {
+            await uploadCustomerPropertyVideo(propertyId, newVideoFiles[0]);
+          } catch (vidUploadErr) {
+            console.error('Failed to upload new video:', vidUploadErr);
+          }
+        }
+
         navigate(`/customer/properties/${propertyId}`);
       }
     } catch (err) {

@@ -16,15 +16,25 @@ const Home = () => {
 
   useEffect(() => {
     if (location.hash === '#our-core-services') {
-      const timeout = setTimeout(() => {
+      const scrollToServices = () => {
         const el = document.getElementById('our-core-services');
         if (el) {
           el.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
-      }, 150);
-      return () => clearTimeout(timeout);
+      };
+
+      scrollToServices();
+      const t1 = setTimeout(scrollToServices, 150);
+      const t2 = setTimeout(scrollToServices, 400);
+      const t3 = setTimeout(scrollToServices, 800);
+
+      return () => {
+        clearTimeout(t1);
+        clearTimeout(t2);
+        clearTimeout(t3);
+      };
     }
-  }, [location.hash]);
+  }, [location.hash, location.pathname]);
 
   const handleSearch = (filters) => {
     setSearchFilters(filters);

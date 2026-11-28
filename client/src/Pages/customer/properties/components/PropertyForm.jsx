@@ -5,7 +5,8 @@ import {
   Home, Maximize, List, Image as ImageIcon, Video,
   X, UploadCloud, FileText, CheckSquare, Plus
 } from 'lucide-react';
-import { getPropertyFormReference, getCities, getSocieties, getAreas } from '../../../../Services/customer.services';
+import { getPropertyFormReference, getCities, getSocieties, getAreas, resolveMediaUrl } from '../../../../Services/customer.services';
+import PropHouse from '../../../../assets/prop_house.png';
 
 const STEPS = [
   { id: 1, titleKey: 'classification', icon: Home },
@@ -630,12 +631,22 @@ const PropertyForm = ({ initialData, onSubmit, onCancel, isEditMode }) => {
     setFormData(prev => {
       const newMedia = {
         ...prev.media,
-        [type]: [...prev.media[type]]
+        [type]: [...(prev.media?.[type] || [])],
+        deletedPictureIds: [...(prev.media?.deletedPictureIds || [])],
+        deletedVideoIds: [...(prev.media?.deletedVideoIds || [])]
       };
 
       const item = newMedia[type][index];
       if (item && typeof item === 'object' && item.url && item.url.startsWith('blob:')) {
         URL.revokeObjectURL(item.url);
+      }
+
+      if (item && item.id) {
+        if (type === 'pictures') {
+          newMedia.deletedPictureIds.push(item.id);
+        } else if (type === 'videos') {
+          newMedia.deletedVideoIds.push(item.id);
+        }
       }
 
       newMedia[type].splice(index, 1);
@@ -868,19 +879,45 @@ const PropertyForm = ({ initialData, onSubmit, onCancel, isEditMode }) => {
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          {formData.media.pictures.map((pic, idx) => (
-            <div key={idx} className="relative aspect-square rounded-xl overflow-hidden border border-gray-200 group">
-              <img src={pic.url || pic} alt="Property" className="w-full h-full object-cover" />
-              {!disabled && (
-                <button onClick={() => removeMedia('pictures', idx)} className="absolute top-2 right-2 bg-white/90 p-1.5 rounded-full text-red-500 hover:bg-red-50 opacity-0 group-hover:opacity-100 transition-opacity shadow-sm">
-                  <X size={14} />
-                </button>
-              )}
-            </div>
-          ))}
-          {!disabled && formData.media.pictures.length < MAX_PICTURES && (
+          {(formData.media?.pictures || []).map((pic, idx) => {
+            const rawUrl = typeof pic === 'string' ? pic : (pic.url || '');
+            const displayUrl = rawUrl.startsWith('blob:') || rawUrl.startsWith('data:') ? rawUrl : resolveMediaUrl(rawUrl);
+            return (
+              <div key={pic.id || idx} className="relative aspect-square rounded-xl overflow-hidden border border-gray-200 group bg-[#FAF8F3]">
+                <img 
+                  src={displayUrl || PropHouse} 
+                  onError={(e) => {
+                    e.currentTarget.onerror = null;
+                    e.currentTarget.src = PropHouse;
+                  }}
+                  alt="Property" 
+                  className="w-full h-full object-cover" 
+                />
+                {!disabled && (
+                  <button 
+                    type="button"
+                    onClick={() => removeMedia('pictures', idx)} 
+                    className="absolute top-2 right-2 bg-red-600/90 hover:bg-red-700 text-white p-1.5 rounded-full shadow transition-all hover:scale-110 cursor-pointer"
+                    title="Remove photo"
+                  >
+                    <X size={14} />
+                  </button>
+                )}
+                {pic.isExisting && (
+                  <span className="absolute bottom-2 left-2 bg-black/60 backdrop-blur-xs text-[10px] text-white px-2 py-0.5 rounded font-medium">
+                    Current
+                  </span>
+                )}
+              </div>
+            );
+          })}
+          {!disabled && (formData.media?.pictures || []).length < MAX_PICTURES && (
             <>
-              <button onClick={() => fileInputRef.current?.click()} className="aspect-square rounded-xl border-2 border-dashed border-gray-300 flex flex-col items-center justify-center text-gray-400 hover:border-[#B8860B] hover:text-[#B8860B] transition-colors bg-gray-50/50">
+              <button 
+                type="button"
+                onClick={() => fileInputRef.current?.click()} 
+                className="aspect-square rounded-xl border-2 border-dashed border-gray-300 flex flex-col items-center justify-center text-gray-400 hover:border-[#B8860B] hover:text-[#B8860B] transition-colors bg-gray-50/50 cursor-pointer"
+              >
                 <UploadCloud size={24} className="mb-2" />
                 <span className="text-xs font-bold uppercase">Add Photo</span>
               </button>
@@ -894,7 +931,7 @@ const PropertyForm = ({ initialData, onSubmit, onCancel, isEditMode }) => {
               />
             </>
           )}
-          {disabled && formData.media.pictures.length === 0 && (
+          {disabled && (!formData.media?.pictures || formData.media.pictures.length === 0) && (
             <div className="text-sm font-semibold text-gray-400 col-span-2">No pictures provided</div>
           )}
         </div>
@@ -919,30 +956,46 @@ const PropertyForm = ({ initialData, onSubmit, onCancel, isEditMode }) => {
         </div>
 
         <div className="space-y-3">
-          {formData.media.videos.map((vid, idx) => (
-            <div key={idx} className="flex items-center justify-between p-3 border border-gray-200 rounded-xl bg-gray-50">
+          {(formData.media?.videos || []).map((vid, idx) => (
+            <div key={vid.id || idx} className="flex items-center justify-between p-3 border border-gray-200 rounded-xl bg-gray-50">
               <div className="flex items-center gap-3 overflow-hidden">
                 <div className="w-10 h-10 bg-[#eef2f9] text-[#4d70a3] rounded-lg flex items-center justify-center shrink-0">
                   <Video size={18} />
                 </div>
-                <span className="text-sm font-semibold text-gray-700 truncate">{vid.name || `Video ${idx + 1}`}</span>
+                <div className="overflow-hidden">
+                  <span className="text-sm font-semibold text-gray-700 truncate block">{vid.name || `Video ${idx + 1}`}</span>
+                  {vid.isExisting && (
+                    <span className="text-[11px] text-emerald-700 font-semibold block">
+                      ✓ Current Walkthrough Video
+                    </span>
+                  )}
+                </div>
               </div>
               {!disabled && (
-                <button onClick={() => removeMedia('videos', idx)} className="p-2 text-gray-400 hover:text-red-500 transition-colors">
+                <button 
+                  type="button"
+                  onClick={() => removeMedia('videos', idx)} 
+                  className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+                  title="Remove video"
+                >
                   <X size={18} />
                 </button>
               )}
             </div>
           ))}
-          {!disabled && (
+          {!disabled && (formData.media?.videos || []).length < MAX_VIDEOS && (
             <>
-              <button onClick={() => videoInputRef.current?.click()} className="w-full py-4 rounded-xl border-2 border-dashed border-gray-300 flex items-center justify-center gap-2 text-gray-500 font-bold hover:border-[#B8860B] hover:text-[#B8860B] transition-colors bg-white">
+              <button 
+                type="button"
+                onClick={() => videoInputRef.current?.click()} 
+                className="w-full py-4 rounded-xl border-2 border-dashed border-gray-300 flex items-center justify-center gap-2 text-gray-500 font-bold hover:border-[#B8860B] hover:text-[#B8860B] transition-colors bg-white cursor-pointer"
+              >
                 <UploadCloud size={18} /> Upload Video
               </button>
               <input type="file" ref={videoInputRef} className="hidden" accept="video/mp4" onChange={handleVideoUpload} />
             </>
           )}
-          {disabled && formData.media.videos.length === 0 && (
+          {disabled && (!formData.media?.videos || formData.media.videos.length === 0) && (
             <div className="text-sm font-semibold text-gray-400">No videos provided</div>
           )}
         </div>
@@ -990,7 +1043,7 @@ const PropertyForm = ({ initialData, onSubmit, onCancel, isEditMode }) => {
       <div className="w-full max-w-[900px] mx-auto bg-white rounded-[24px] shadow-[0_2px_10px_-4px_rgba(0,0,0,0.05)] border border-gray-100/60 overflow-hidden flex flex-col mb-8">
         <div className="p-6 sm:p-10 border-b border-gray-100 bg-[#FAF8F3]">
           <h2 className="text-2xl font-serif font-bold text-[#1a2b25]">Edit Property</h2>
-          <p className="text-gray-500 font-medium mt-2">Update your property information below. Media can be managed separately.</p>
+          <p className="text-gray-500 font-medium mt-2">Update your property particulars, location, pictures, and video below.</p>
         </div>
 
         <div className="p-6 sm:p-10 space-y-12">
@@ -1032,6 +1085,14 @@ const PropertyForm = ({ initialData, onSubmit, onCancel, isEditMode }) => {
               <CheckSquare size={20} className="text-[#B8860B]" /> Features and Amenities
             </h3>
             {renderStep5(false)}
+          </section>
+
+          {/* Media (Pictures & Videos) */}
+          <section>
+            <h3 className="text-xl font-serif font-bold text-[#1a2b25] mb-6 flex items-center gap-3 border-b border-gray-100 pb-4">
+              <ImageIcon size={20} className="text-[#B8860B]" /> Pictures & Videos
+            </h3>
+            {renderStep6(false)}
           </section>
         </div>
 

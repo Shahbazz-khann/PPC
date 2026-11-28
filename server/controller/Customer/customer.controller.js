@@ -470,6 +470,68 @@ const uploadPropertyVideo = async (req, res, next) => {
 };
 
 /**
+ * Delete a specific property picture.
+ */
+const deletePropertyPicture = async (req, res, next) => {
+    try {
+        const { propertyId, pictureId } = req.params;
+        const userId = req.user.user_id;
+
+        const deleted = await customerModel.deletePropertyPicture(propertyId, pictureId, userId);
+
+        if (deleted && deleted.picture_url) {
+            const filePath = path.join(__dirname, '..', '..', deleted.picture_url.replace(/^\//, ''));
+            if (fs.existsSync(filePath)) {
+                try { fs.unlinkSync(filePath); } catch (_) {}
+            }
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: 'Property picture deleted successfully',
+            data: deleted
+        });
+    } catch (error) {
+        if (error.statusCode === 404) {
+            return res.status(404).json({ success: false, message: error.message });
+        }
+        logger.error('Delete Property Picture Error:', error);
+        next(error);
+    }
+};
+
+/**
+ * Delete a property video.
+ */
+const deletePropertyVideo = async (req, res, next) => {
+    try {
+        const { propertyId } = req.params;
+        const userId = req.user.user_id;
+
+        const deleted = await customerModel.deletePropertyVideo(propertyId, userId);
+
+        if (deleted && deleted.video_url) {
+            const filePath = path.join(__dirname, '..', '..', deleted.video_url.replace(/^\//, ''));
+            if (fs.existsSync(filePath)) {
+                try { fs.unlinkSync(filePath); } catch (_) {}
+            }
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: 'Property video deleted successfully',
+            data: deleted
+        });
+    } catch (error) {
+        if (error.statusCode === 404) {
+            return res.status(404).json({ success: false, message: error.message });
+        }
+        logger.error('Delete Property Video Error:', error);
+        next(error);
+    }
+};
+
+/**
  * Set Property Pricing (Demand)
  */
 const setPropertyDemand = async (req, res, next) => {
@@ -567,6 +629,8 @@ module.exports = {
     addProperty,
     updateProperty,
     uploadPropertyPictures,
+    deletePropertyPicture,
     uploadPropertyVideo,
+    deletePropertyVideo,
     setPropertyDemand
 };

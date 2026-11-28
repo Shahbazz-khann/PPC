@@ -16,10 +16,11 @@ const Navbar = ({ overlay = false }) => {
     e.preventDefault();
     if (mobileMenuOpen) setMobileMenuOpen(false);
 
-    if (location.pathname === '/') {
-      const el = document.getElementById('our-core-services');
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const el = document.getElementById('our-core-services');
+    if (el && location.pathname === '/') {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (window.location.hash !== '#our-core-services') {
+        window.history.pushState(null, '', '/#our-core-services');
       }
     } else {
       navigate('/#our-core-services');

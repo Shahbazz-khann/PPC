@@ -50,8 +50,17 @@ const Services = () => {
   const servicesData = getServicesData(t);
   
   return (
-    <section id="our-core-services" className="max-w-7xl mx-auto px-6 md:px-12 mb-8 scroll-mt-16">
-      {/* Header */}
+    <section id="our-core-services" className="max-w-7xl mx-auto px-6 md:px-12 mb-6 scroll-mt-16">
+      {/* Centered Header */}
+      <div className="flex justify-center mb-6 text-center">
+        <div className="inline-flex items-center gap-3 text-[#063B29] font-extrabold text-base sm:text-lg md:text-xl uppercase tracking-[0.2em]">
+          <span className="w-8 sm:w-10 h-[2.5px] bg-[#C48C33]" />
+          {t('public:services')}
+          <span className="w-8 sm:w-10 h-[2.5px] bg-[#C48C33]" />
+        </div>
+      </div>
+
+      {/* Section Title */}
       <div className="mb-4">
         <h2 className="text-[#063B29] font-bold text-lg md:text-xl tracking-tight uppercase">
           {t('public:ourCoreServices')}

@@ -3,7 +3,7 @@ const router = express.Router();
 
 const customerController = require('../../controller/Customer/customer.controller');
 const { validateUpdateProfile, validateChangePassword, validateAddProperty,
-    validatePropertyId, verifyPropertyOwnership, validatePropertyDemand, validateUpdateProperty, validateRequestId, validateInspectionId, validateVisitId, validateVisitRemarks } = require('../../validators/Customer/customer.validator');
+    validatePropertyId, validatePictureId, verifyPropertyOwnership, validatePropertyDemand, validateUpdateProperty, validateRequestId, validateInspectionId, validateVisitId, validateVisitRemarks } = require('../../validators/Customer/customer.validator');
 const { authenticate, authorize } = require('../../middlewares/authMiddleware');
 const { uploadProfileImage, uploadPropertyPictures, MAX_PROPERTY_PICTURES,
     uploadPropertyVideo } = require('../../middlewares/uploadMiddleware');
@@ -75,6 +75,16 @@ router.post(
     customerController.uploadPropertyPictures
 );
 
+router.delete(
+    '/properties/:propertyId/pictures/:pictureId',
+    authenticate,
+    authorize('customer'),
+    validatePropertyId,
+    validatePictureId,
+    verifyPropertyOwnership,
+    customerController.deletePropertyPicture
+);
+
 // Property Video
 // Middleware order: authenticate → authorize → validatePropertyId → verifyPropertyOwnership → multer.single → controller
 // CRITICAL: verifyPropertyOwnership runs BEFORE multer so no file is written for unauthorised requests.
@@ -98,6 +108,15 @@ router.post(
         });
     },
     customerController.uploadPropertyVideo
+);
+
+router.delete(
+    '/properties/:propertyId/video',
+    authenticate,
+    authorize('customer'),
+    validatePropertyId,
+    verifyPropertyOwnership,
+    customerController.deletePropertyVideo
 );
 
 // Messages

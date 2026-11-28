@@ -144,6 +144,11 @@ const getAdminProperties = async (options = {}) => {
       s.society_english AS society,
       ci.city_id::text AS city_id,
       ci.city_english AS city,
+      COALESCE(
+        NULLIF(CONCAT_WS(', ', NULLIF(TRIM(s.society_english), ''), NULLIF(TRIM(ci.city_english), '')), ''),
+        s.society_english,
+        ci.city_english
+      ) AS location,
       p.property_size,
       u.uom_english AS size_uom,
       CASE WHEN ms.marla_size_sqft IS NOT NULL THEN ms.marla_size_sqft::text || ' Sq Ft' ELSE NULL END AS marla_size,
@@ -329,6 +334,11 @@ const getAdminPropertyById = async (propertyId) => {
       ci.city_english AS city,
       s.society_id::text AS society_id,
       s.society_english AS society,
+      COALESCE(
+        NULLIF(CONCAT_WS(', ', NULLIF(TRIM(s.society_english), ''), NULLIF(TRIM(ci.city_english), '')), ''),
+        s.society_english,
+        ci.city_english
+      ) AS location,
       a.area_id::text AS area_id,
       a.area_english AS area,
       p.property_size,

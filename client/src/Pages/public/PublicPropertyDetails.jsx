@@ -141,7 +141,9 @@ const PublicPropertyDetails = () => {
   };
 
   const title = `${Number(property.property_size || 0)}${property.size_uom || ''} ${property.property_type || ''} For ${property.demand_type || ''}`;
-  const locationText = property.society || property.city || 'Location';
+  const locationText = property.location || (
+    [property.society, property.city].filter(Boolean).join(', ')
+  ) || property.city || 'Islamabad, Pakistan';
   const priceDisplayInWords = formatPriceInWords(property.current_price, property.currency_code);
   const priceDisplayNumeric = `${property.currency_code || 'PKR'} ${Number(property.current_price || 0).toLocaleString()}`;
 
@@ -199,12 +201,13 @@ const PublicPropertyDetails = () => {
             {/* Header: Title and Actions */}
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-4 gap-4">
               <div>
-                <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight mb-1">
+                <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight mb-1.5">
                   {title}
                 </h1>
-                <p className="text-sm font-semibold text-gray-500 uppercase tracking-wide">
-                  {locationText}
-                </p>
+                <div className="flex items-center gap-1.5 text-base sm:text-lg font-semibold text-gray-600 tracking-tight">
+                  <MapPin size={18} className="text-[#063B29] shrink-0" />
+                  <span>{locationText}</span>
+                </div>
               </div>
               <div className="flex items-center gap-3 text-gray-600">
                 <button 
@@ -490,7 +493,11 @@ const PublicPropertyDetails = () => {
                   </div>
                   <div className="flex justify-between items-center py-1 border-b border-gray-50">
                     <span className="text-gray-500 font-normal">Location</span>
-                    <span className="font-semibold text-gray-800">{property.society || property.city || '-'}</span>
+                    <span className="font-semibold text-gray-800 text-right">{property.society || property.area || '-'}</span>
+                  </div>
+                  <div className="flex justify-between items-center py-1 border-b border-gray-50">
+                    <span className="text-gray-500 font-normal">City</span>
+                    <span className="font-semibold text-gray-800 text-right">{property.city || '-'}</span>
                   </div>
                   <div className="flex justify-between items-center py-1 border-b border-gray-50">
                     <span className="text-gray-500 font-normal">Area</span>

@@ -268,6 +268,11 @@ const getDashboardPropertiesByUserId = async (userId) => {
             pt.property_type_description AS property_type,
             s.society_english AS society,
             c.city_english AS city,
+            COALESCE(
+                NULLIF(CONCAT_WS(', ', NULLIF(TRIM(s.society_english), ''), NULLIF(TRIM(c.city_english), '')), ''),
+                s.society_english,
+                c.city_english
+            ) AS location,
             p.property_size,
             u.uom_english AS size_uom,
             pst.status_english AS current_status,
@@ -310,6 +315,11 @@ const getCustomerPropertiesByUserId = async (userId) => {
             pu.property_use_description AS property_use,
             s.society_english AS society,
             c.city_english AS city,
+            COALESCE(
+                NULLIF(CONCAT_WS(', ', NULLIF(TRIM(s.society_english), ''), NULLIF(TRIM(c.city_english), '')), ''),
+                s.society_english,
+                c.city_english
+            ) AS location,
             pr.province_english AS province,
             p.property_size,
             u.uom_english AS size_uom,
@@ -908,6 +918,105 @@ const uploadPropertyVideo = async (propertyId, userId, videoUrl) => {
         client.release();
     }
 };
+
+// --------------------------------------------------------------------------
+// Delete Property Picture
+// --------------------------------------------------------------------------
+
+/**
+ * Soft-deletes a property picture by setting is_active = false.
+ * Re-orders remaining active pictures display_order.
+ *
+ * @param {number} propertyId  - Verified property ID
+ * @param {number} pictureId   - Validated picture ID
+ * @param {number} userId      - req.user.user_id
+ * @returns {object}           - Deleted picture record { property_picture_id, picture_url }
+ */
+const deletePropertyPicture = async (propertyId, pictureId, userId) => {
+    const client = await pool.connect();
+    try {
+        await client.query('BEGIN');
+
+        const result = await client.query(
+            `UPDATE property_pictures
+             SET is_active = false, update_date_time = NOW()
+             WHERE property_id = $1 AND property_picture_id = $2 AND is_active = true
+             RETURNING property_picture_id, picture_url, display_order`,
+            [propertyId, pictureId]
+        );
+
+        if (result.rowCount === 0) {
+            await client.query('ROLLBACK');
+            const err = new Error('Picture not found or already deleted.');
+            err.statusCode = 404;
+            throw err;
+        }
+
+        // Re-index display_order for remaining active pictures
+        const remaining = await client.query(
+            `SELECT property_picture_id FROM property_pictures
+             WHERE property_id = $1 AND is_active = true
+             ORDER BY display_order ASC, property_picture_id ASC`,
+            [propertyId]
+        );
+
+        for (let i = 0; i < remaining.rows.length; i++) {
+            await client.query(
+                `UPDATE property_pictures SET display_order = $1 WHERE property_picture_id = $2`,
+                [i + 1, remaining.rows[i].property_picture_id]
+            );
+        }
+
+        await client.query('COMMIT');
+        return result.rows[0];
+    } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+    } finally {
+        client.release();
+    }
+};
+
+// --------------------------------------------------------------------------
+// Delete Property Video
+// --------------------------------------------------------------------------
+
+/**
+ * Soft-deletes a property video by setting is_active = false.
+ *
+ * @param {number} propertyId  - Verified property ID
+ * @param {number} userId      - req.user.user_id
+ * @returns {object}           - Deleted video record { property_video_id, video_url }
+ */
+const deletePropertyVideo = async (propertyId, userId) => {
+    const client = await pool.connect();
+    try {
+        await client.query('BEGIN');
+
+        const result = await client.query(
+            `UPDATE property_videos
+             SET is_active = false, update_date_time = NOW()
+             WHERE property_id = $1 AND is_active = true
+             RETURNING property_video_id, video_url`,
+            [propertyId]
+        );
+
+        if (result.rowCount === 0) {
+            await client.query('ROLLBACK');
+            const err = new Error('Video not found or already deleted.');
+            err.statusCode = 404;
+            throw err;
+        }
+
+        await client.query('COMMIT');
+        return result.rows[0];
+    } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+    } finally {
+        client.release();
+    }
+};
 // --------------------------------------------------------------------------
 // Get Single Property Detail (owner-verified)
 // --------------------------------------------------------------------------
@@ -1375,7 +1484,9 @@ module.exports = {
     addProperty,
     updateProperty,
     uploadPropertyPictures,
+    deletePropertyPicture,
     uploadPropertyVideo,
+    deletePropertyVideo,
     getPropertyDetailByIdAndUserId,
     addPropertyDemand
 };

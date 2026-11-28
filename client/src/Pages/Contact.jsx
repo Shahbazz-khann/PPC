@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Send, Loader2, AlertCircle, CheckCircle2, Mail, Phone } from 'lucide-react';
+import { Send, Loader2, AlertCircle, CheckCircle2, Mail, Phone, Globe, MessageCircle } from 'lucide-react';
 import Navbar from '../Components/Navbar';
 import Footer from '../Components/Footer';
 import HeroBg from '../assets/newlilla.webp';
@@ -10,6 +10,7 @@ const Contact = () => {
   const [form, setForm] = useState({
     firstName: '',
     email: '',
+    country: '',
     phone: '',
     message: '',
   });
@@ -32,14 +33,16 @@ const Contact = () => {
       : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)
       ? 'Please enter a valid email.'
       : '',
+    country: !form.country.trim() ? 'Country is required.' : '',
+    phone: !form.phone.trim() ? 'WhatsApp number is required.' : '',
     message: !form.message.trim() ? 'Message cannot be empty.' : '',
   };
 
-  const isValid = !errors.firstName && !errors.email && !errors.message;
+  const isValid = !errors.firstName && !errors.email && !errors.country && !errors.phone && !errors.message;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setTouched({ firstName: true, email: true, message: true });
+    setTouched({ firstName: true, email: true, country: true, phone: true, message: true });
     if (!isValid) return;
 
     setStatus('sending');
@@ -50,13 +53,14 @@ const Contact = () => {
         name: form.firstName,
         firstName: form.firstName,
         email: form.email,
+        country: form.country,
         phone: form.phone,
         message: form.message,
       });
 
       if (res && res.success) {
         setStatus('success');
-        setForm({ firstName: '', email: '', phone: '', message: '' });
+        setForm({ firstName: '', email: '', country: '', phone: '', message: '' });
         setTouched({});
       } else {
         setStatus('error');
@@ -115,10 +119,10 @@ const Contact = () => {
                 </div>
               )}
 
-              <form onSubmit={handleSubmit} noValidate className="space-y-4">
+              <form onSubmit={handleSubmit} noValidate className="space-y-3.5">
 
-                {/* Row 1 — Full Name + Email */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {/* Row 1 — Full Name & Country (Parallel) */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   {/* Full Name */}
                   <div>
                     <div className={`flex items-center gap-2.5 border rounded-xl px-4 py-3 transition-all bg-white/40 backdrop-blur-sm ${
@@ -144,48 +148,85 @@ const Contact = () => {
                     )}
                   </div>
 
-                  {/* Email */}
+                  {/* Country */}
                   <div>
                     <div className={`flex items-center gap-2.5 border rounded-xl px-4 py-3 transition-all bg-white/40 backdrop-blur-sm ${
-                      touched.email && errors.email
+                      touched.country && errors.country
                         ? 'border-red-400 bg-red-50/70 focus-within:ring-2 focus-within:ring-red-200'
                         : 'border-white/60 focus-within:border-[#063B29] focus-within:bg-white/60 focus-within:ring-2 focus-within:ring-[#063B29]/15'
                     }`}>
-                      <Mail size={15} className="text-gray-600 shrink-0" />
+                      <Globe size={15} className="text-gray-600 shrink-0" />
                       <input
-                        name="email"
-                        type="email"
-                        value={form.email}
+                        name="country"
+                        type="text"
+                        value={form.country}
                         onChange={handleChange}
                         onBlur={handleBlur}
-                        placeholder="Email Address *"
+                        placeholder="Country *"
                         className="flex-1 text-sm font-medium text-gray-900 bg-transparent outline-none placeholder-gray-600"
                       />
                     </div>
-                    {touched.email && errors.email && (
+                    {touched.country && errors.country && (
                       <p className="mt-1 text-xs text-red-600 font-medium flex items-center gap-1">
-                        <AlertCircle size={11} /> {errors.email}
+                        <AlertCircle size={11} /> {errors.country}
                       </p>
                     )}
                   </div>
                 </div>
 
-                {/* Row 2 — Phone (full width) */}
-                <div className="flex items-center gap-2.5 border border-white/60 bg-white/40 backdrop-blur-sm rounded-xl px-4 py-3 focus-within:border-[#063B29] focus-within:bg-white/60 focus-within:ring-2 focus-within:ring-[#063B29]/15 transition-all">
-                  <Phone size={15} className="text-gray-600 shrink-0" />
-                  <input
-                    name="phone"
-                    type="tel"
-                    value={form.phone}
-                    onChange={handleChange}
-                    placeholder="Phone Number *"
-                    className="flex-1 text-sm font-medium text-gray-900 bg-transparent outline-none placeholder-gray-600"
-                  />
+                {/* Row 2 — Email Address (Stacked under Full Name & Country) */}
+                <div>
+                  <div className={`flex items-center gap-2.5 border rounded-xl px-4 py-3 transition-all bg-white/40 backdrop-blur-sm ${
+                    touched.email && errors.email
+                      ? 'border-red-400 bg-red-50/70 focus-within:ring-2 focus-within:ring-red-200'
+                      : 'border-white/60 focus-within:border-[#063B29] focus-within:bg-white/60 focus-within:ring-2 focus-within:ring-[#063B29]/15'
+                  }`}>
+                    <Mail size={15} className="text-gray-600 shrink-0" />
+                    <input
+                      name="email"
+                      type="email"
+                      value={form.email}
+                      onChange={handleChange}
+                      onBlur={handleBlur}
+                      placeholder="Email Address *"
+                      className="flex-1 text-sm font-medium text-gray-900 bg-transparent outline-none placeholder-gray-600"
+                    />
+                  </div>
+                  {touched.email && errors.email && (
+                    <p className="mt-1 text-xs text-red-600 font-medium flex items-center gap-1">
+                      <AlertCircle size={11} /> {errors.email}
+                    </p>
+                  )}
                 </div>
 
-                {/* Row 3 — Message */}
+                {/* Row 3 — WhatsApp Number */}
                 <div>
-                  <div className={`flex gap-2.5 border rounded-xl px-4 py-3 transition-all bg-white/40 backdrop-blur-sm ${
+                  <div className={`flex items-center gap-2.5 border rounded-xl px-4 py-3 transition-all bg-white/40 backdrop-blur-sm ${
+                    touched.phone && errors.phone
+                      ? 'border-red-400 bg-red-50/70 focus-within:ring-2 focus-within:ring-red-200'
+                      : 'border-white/60 focus-within:border-[#063B29] focus-within:bg-white/60 focus-within:ring-2 focus-within:ring-[#063B29]/15'
+                  }`}>
+                    <MessageCircle size={15} className="text-gray-600 shrink-0" />
+                    <input
+                      name="phone"
+                      type="tel"
+                      value={form.phone}
+                      onChange={handleChange}
+                      onBlur={handleBlur}
+                      placeholder="WhatsApp Number *"
+                      className="flex-1 text-sm font-medium text-gray-900 bg-transparent outline-none placeholder-gray-600"
+                    />
+                  </div>
+                  {touched.phone && errors.phone && (
+                    <p className="mt-1 text-xs text-red-600 font-medium flex items-center gap-1">
+                      <AlertCircle size={11} /> {errors.phone}
+                    </p>
+                  )}
+                </div>
+
+                {/* Row 4 — Message */}
+                <div>
+                  <div className={`flex gap-2.5 border rounded-xl px-4 py-2.5 transition-all bg-white/40 backdrop-blur-sm ${
                     touched.message && errors.message
                       ? 'border-red-400 bg-red-50/70 focus-within:ring-2 focus-within:ring-red-200'
                       : 'border-white/60 focus-within:border-[#063B29] focus-within:bg-white/60 focus-within:ring-2 focus-within:ring-[#063B29]/15'
@@ -193,7 +234,7 @@ const Contact = () => {
                     <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-gray-600 shrink-0 mt-0.5"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
                     <textarea
                       name="message"
-                      rows={4}
+                      rows={3}
                       value={form.message}
                       onChange={handleChange}
                       onBlur={handleBlur}

@@ -113,6 +113,24 @@ const validatePropertyId = (req, res, next) => {
 };
 
 /**
+ * Validate :pictureId route param is a positive integer.
+ */
+const validatePictureId = (req, res, next) => {
+    const { pictureId } = req.params;
+    const id = parseInt(pictureId, 10);
+
+    if (!pictureId || isNaN(id) || id <= 0 || String(id) !== String(pictureId)) {
+        return res.status(400).json({
+            success: false,
+            message: 'Invalid picture ID. Must be a positive integer.'
+        });
+    }
+
+    req.params.pictureId = id;
+    next();
+};
+
+/**
  * Verify that the authenticated customer owns the property referenced by :propertyId.
  * MUST run BEFORE Multer so no files are written to disk for unauthorised requests.
  */
@@ -271,6 +289,7 @@ module.exports = {
     validateUpdateProfile,
     validateChangePassword,
     validatePropertyId,
+    validatePictureId,
     verifyPropertyOwnership,
     validateAddProperty,
     validateUpdateProperty,

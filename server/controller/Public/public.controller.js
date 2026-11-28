@@ -152,10 +152,11 @@ const getFilters = async (req, res, next) => {
 
 const submitContactEnquiry = async (req, res, next) => {
     try {
-        const { firstName, name, email, phone, message } = req.body;
+        const { firstName, name, email, phone, country, message } = req.body;
         const senderName = (firstName || name || '').trim();
         const senderEmail = (email || '').trim();
         const senderPhone = (phone || '').trim();
+        const senderCountry = (country || '').trim();
         const senderMessage = (message || '').trim();
 
         if (!senderName) {
@@ -180,6 +181,7 @@ const submitContactEnquiry = async (req, res, next) => {
             name: senderName,
             email: senderEmail,
             phone: senderPhone,
+            country: senderCountry,
             message: senderMessage
         });
 

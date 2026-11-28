@@ -445,31 +445,9 @@ const Signup = () => {
                         )}
                       </button>
                     </div>
-                    
-                    {/* Live Password Validation */}
-                    <div className="mt-2 space-y-1 rtl:text-right">
-                      {[
-                        { label: t('public:atLeast8Chars'), met: (password || '').length >= 8 },
-                        { label: t('public:oneUpperCase'), met: /[A-Z]/.test(password || '') },
-                        { label: t('public:oneLowerCase'), met: /[a-z]/.test(password || '') },
-                        { label: t('public:oneNumber'), met: /\d/.test(password || '') },
-                        { label: t('public:oneSpecialChar'), met: /[^a-zA-Z\d]/.test(password || '') },
-                      ].map((rule, idx) => (
-                        <div key={idx} className="flex items-center gap-1.5 transition-colors duration-200">
-                          {rule.met ? (
-                            <CheckCircle2 className="w-3.5 h-3.5 text-green-500" />
-                          ) : (
-                            <Circle className="w-3.5 h-3.5 text-gray-300" />
-                          )}
-                          <span className={`text-[10px] sm:text-xs font-medium ${rule.met ? 'text-green-600' : 'text-gray-500'}`}>
-                            {rule.label}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
 
                     {errors.password && (
-                      <p className="text-red-500 text-[11px] sm:text-xs mt-2 font-medium whitespace-pre-line">{errors.password.message}</p>
+                      <p className="text-red-500 text-[11px] sm:text-xs mt-1 font-medium whitespace-pre-line">{errors.password.message}</p>
                     )}
                   </div>
 
@@ -508,6 +486,48 @@ const Signup = () => {
                     {errors.confirmPassword && (
                       <p className="text-red-500 text-[11px] sm:text-xs mt-1 font-medium">{errors.confirmPassword.message}</p>
                     )}
+                  </div>
+
+                  {/* Live Password Validation - 2 Columns Parallel */}
+                  <div className="sm:col-span-2 grid grid-cols-2 gap-x-4 gap-y-1 text-left rtl:text-right pt-0.5">
+                    {/* Left Column: First 3 validations */}
+                    <div className="space-y-1">
+                      {[
+                        { label: t('public:atLeast8Chars'), met: (password || '').length >= 8 },
+                        { label: t('public:oneUpperCase'), met: /[A-Z]/.test(password || '') },
+                        { label: t('public:oneLowerCase'), met: /[a-z]/.test(password || '') },
+                      ].map((rule, idx) => (
+                        <div key={idx} className="flex items-center gap-1.5 transition-colors duration-200">
+                          {rule.met ? (
+                            <CheckCircle2 className="w-3.5 h-3.5 text-green-500 shrink-0" />
+                          ) : (
+                            <Circle className="w-3.5 h-3.5 text-gray-300 shrink-0" />
+                          )}
+                          <span className={`text-[10px] sm:text-xs font-medium ${rule.met ? 'text-green-600' : 'text-gray-500'}`}>
+                            {rule.label}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Right Column: Last 2 validations parallel */}
+                    <div className="space-y-1">
+                      {[
+                        { label: t('public:oneNumber'), met: /\d/.test(password || '') },
+                        { label: t('public:oneSpecialChar'), met: /[^a-zA-Z\d]/.test(password || '') },
+                      ].map((rule, idx) => (
+                        <div key={idx} className="flex items-center gap-1.5 transition-colors duration-200">
+                          {rule.met ? (
+                            <CheckCircle2 className="w-3.5 h-3.5 text-green-500 shrink-0" />
+                          ) : (
+                            <Circle className="w-3.5 h-3.5 text-gray-300 shrink-0" />
+                          )}
+                          <span className={`text-[10px] sm:text-xs font-medium ${rule.met ? 'text-green-600' : 'text-gray-500'}`}>
+                            {rule.label}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </div>
 

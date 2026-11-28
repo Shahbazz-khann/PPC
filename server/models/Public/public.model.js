@@ -28,6 +28,11 @@ const getPublicProperties = async (filters = {}, limit = 50) => {
             pu.property_use_description AS property_use,
             s.society_english AS society,
             c.city_english AS city,
+            COALESCE(
+                NULLIF(CONCAT_WS(', ', NULLIF(TRIM(s.society_english), ''), NULLIF(TRIM(c.city_english), '')), ''),
+                s.society_english,
+                c.city_english
+            ) AS location,
             p.property_size,
             u.uom_english AS size_uom,
             p.property_rooms AS rooms,

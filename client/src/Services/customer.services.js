@@ -166,6 +166,23 @@ export const uploadCustomerPropertyVideo = async (propertyId, file) => {
 };
 
 /**
+ * Delete a specific property picture.
+ * @param {number|string} propertyId
+ * @param {number|string} pictureId
+ */
+export const deleteCustomerPropertyPicture = async (propertyId, pictureId) => {
+  return await api.delete(`/customer/properties/${propertyId}/pictures/${pictureId}`);
+};
+
+/**
+ * Delete property video.
+ * @param {number|string} propertyId
+ */
+export const deleteCustomerPropertyVideo = async (propertyId) => {
+  return await api.delete(`/customer/properties/${propertyId}/video`);
+};
+
+/**
  * Get all property visits for the authenticated customer.
  */
 export const getCustomerPropertyVisits = async () => {

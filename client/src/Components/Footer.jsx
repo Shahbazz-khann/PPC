@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   FaFacebookF,
   FaInstagram,
@@ -11,7 +12,7 @@ import { useTranslation } from 'react-i18next';
 
 
 const getCompanyLinks = (t) => [
-  { label: t('public:aboutUsFooter'), href: '#' },
+  { label: t('public:aboutUsFooter'), href: '/about' },
   { label: t('public:careers'), href: '#' },
   { label: t('public:ourTeam'), href: '#' },
   { label: t('public:blog'), href: '#' },
@@ -19,26 +20,25 @@ const getCompanyLinks = (t) => [
 ];
 
 const getServiceLinks = (t) => [
-  { label: t('public:allServices'), href: '#' },
-  { label: t('public:propertyCareFooter'), href: '#' },
-  { label: t('public:renovation'), href: '#' },
-  { label: t('public:legalServices'), href: '#' },
-  { label: t('public:investmentAdvisoryFooter'), href: '#' },
+  { label: t('public:allServices') || 'Services', href: '/#our-core-services' },
+  { label: t('public:propertyCareFooter'), href: '/#our-core-services' },
+  { label: t('public:renovation'), href: '/#our-core-services' },
+  { label: t('public:legalServices'), href: '/#our-core-services' },
+  { label: t('public:investmentAdvisoryFooter'), href: '/#our-core-services' },
 ];
 
 const getResourceLinks = (t) => [
   { label: t('public:propertyGuide'), href: '#' },
   { label: t('public:marketInsights'), href: '#' },
-  { label: t('public:faqs'), href: '#' },
-  { label: t('public:videos'), href: '#' },
-  { label: t('public:downloads'), href: '#' },
+  { label: t('public:faqs'), href: '/about#faqs' },
+  { label: t('public:propertiesFooter') || 'Properties', href: '/properties' },
 ];
 
-const getContactInfo = (t) => [
-  t('public:headOffice'),
-  'info@propertycare.pk',
-  '051-111-CARE-111',
-  'www.propertycare.pk',
+const getContactInfo = () => [
+  { text: 'Office no:12 or 6 , 1st floor, MB City Mall Plaza, i-8 Markaz ,Islamabad' },
+  { text: 'info@pakistanpropertycare.com', href: 'mailto:info@pakistanpropertycare.com' },
+  { text: '+92 300 9562656', href: 'tel:+923009562656' },
+  { text: 'www.pakistanpropertycare.com', href: 'https://www.pakistanpropertycare.com' },
 ];
 
 const socialLinks = [
@@ -50,11 +50,45 @@ const socialLinks = [
 
 const Footer = () => {
   const { t } = useTranslation(['public']);
-  
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const handleLinkClick = (e, href) => {
+    if (!href || href === '#') return;
+
+    if (href.includes('#our-core-services')) {
+      e.preventDefault();
+      const el = document.getElementById('our-core-services');
+      if (el && location.pathname === '/') {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (window.location.hash !== '#our-core-services') {
+          window.history.pushState(null, '', '/#our-core-services');
+        }
+      } else {
+        navigate('/#our-core-services');
+      }
+      return;
+    }
+
+    if (href.includes('#faqs')) {
+      e.preventDefault();
+      const el = document.getElementById('faqs');
+      if (el && location.pathname === '/about') {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (window.location.hash !== '#faqs') {
+          window.history.pushState(null, '', '/about#faqs');
+        }
+      } else {
+        navigate('/about#faqs');
+      }
+      return;
+    }
+  };
+
   const companyLinks = getCompanyLinks(t);
   const serviceLinks = getServiceLinks(t);
   const resourceLinks = getResourceLinks(t);
-  const contactInfo = getContactInfo(t);
+  const contactInfo = getContactInfo();
 
   return (
     <footer className="w-full bg-[#063B29] text-white pt-10 pb-6 px-6 md:px-12">
@@ -81,12 +115,19 @@ const Footer = () => {
             <ul className="space-y-2.5">
               {companyLinks.map((link) => (
                 <li key={link.label}>
-                  <a
-                    href={link.href}
-                    className="text-emerald-100/80 text-xs md:text-sm"
-                  >
-                    {link.label}
-                  </a>
+                  {link.href && link.href !== '#' ? (
+                    <Link
+                      to={link.href}
+                      onClick={(e) => handleLinkClick(e, link.href)}
+                      className="text-emerald-100/80 hover:text-white transition-colors text-xs md:text-sm"
+                    >
+                      {link.label}
+                    </Link>
+                  ) : (
+                    <span className="text-emerald-100/80 text-xs md:text-sm cursor-default">
+                      {link.label}
+                    </span>
+                  )}
                 </li>
               ))}
             </ul>
@@ -100,12 +141,19 @@ const Footer = () => {
             <ul className="space-y-2.5">
               {serviceLinks.map((link) => (
                 <li key={link.label}>
-                  <a
-                    href={link.href}
-                    className="text-emerald-100/80 text-xs md:text-sm"
-                  >
-                    {link.label}
-                  </a>
+                  {link.href && link.href !== '#' ? (
+                    <Link
+                      to={link.href}
+                      onClick={(e) => handleLinkClick(e, link.href)}
+                      className="text-emerald-100/80 hover:text-white transition-colors text-xs md:text-sm"
+                    >
+                      {link.label}
+                    </Link>
+                  ) : (
+                    <span className="text-emerald-100/80 text-xs md:text-sm cursor-default">
+                      {link.label}
+                    </span>
+                  )}
                 </li>
               ))}
             </ul>
@@ -119,12 +167,19 @@ const Footer = () => {
             <ul className="space-y-2.5">
               {resourceLinks.map((link) => (
                 <li key={link.label}>
-                  <a
-                    href={link.href}
-                    className="text-emerald-100/80 text-xs md:text-sm"
-                  >
-                    {link.label}
-                  </a>
+                  {link.href && link.href !== '#' ? (
+                    <Link
+                      to={link.href}
+                      onClick={(e) => handleLinkClick(e, link.href)}
+                      className="text-emerald-100/80 hover:text-white transition-colors text-xs md:text-sm"
+                    >
+                      {link.label}
+                    </Link>
+                  ) : (
+                    <span className="text-emerald-100/80 text-xs md:text-sm cursor-default">
+                      {link.label}
+                    </span>
+                  )}
                 </li>
               ))}
             </ul>
@@ -137,8 +192,19 @@ const Footer = () => {
             </h3>
             <ul className="space-y-2.5">
               {contactInfo.map((info, idx) => (
-                <li key={idx} className="text-emerald-100/80 text-xs md:text-sm">
-                  {info}
+                <li key={idx} className="text-emerald-100/80 text-xs md:text-sm leading-relaxed">
+                  {info.href ? (
+                    <a
+                      href={info.href}
+                      className="hover:text-white transition-colors"
+                      target={info.href.startsWith('http') ? '_blank' : undefined}
+                      rel={info.href.startsWith('http') ? 'noopener noreferrer' : undefined}
+                    >
+                      {info.text}
+                    </a>
+                  ) : (
+                    <span>{info.text}</span>
+                  )}
                 </li>
               ))}
             </ul>

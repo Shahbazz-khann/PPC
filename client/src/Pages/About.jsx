@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import {
   ShieldCheck, Award, Building2, CheckCircle2,
   ArrowRight, Phone, Mail, Clock, ChevronDown, ChevronUp,
@@ -57,6 +57,19 @@ const FAQS = [
 /* ─── Component ───────────────────────────────────────────────── */
 const About = () => {
   const [openFaq, setOpenFaq] = useState(0);
+  const location = useLocation();
+
+  useEffect(() => {
+    if (location.hash === '#faqs') {
+      const timeout = setTimeout(() => {
+        const el = document.getElementById('faqs');
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }, 150);
+      return () => clearTimeout(timeout);
+    }
+  }, [location.hash]);
 
   return (
     <div className="min-h-screen flex flex-col font-sans bg-[#FBFBFA] text-[#1a2b25]">
@@ -86,10 +99,10 @@ const About = () => {
           INTRODUCTION HEADER
       ══════════════════════════════════════════════════════════ */}
       <section className="max-w-5xl mx-auto px-6 pt-2 pb-4 text-center">
-        <div className="inline-flex items-center gap-2 text-[#063B29] font-bold text-xs uppercase tracking-[0.25em] mb-3">
-          <span className="w-6 h-[2px] bg-[#C48C33]" />
+        <div className="inline-flex items-center gap-3 text-[#063B29] font-extrabold text-base sm:text-lg md:text-xl uppercase tracking-[0.2em] mb-3">
+          <span className="w-8 sm:w-10 h-[2.5px] bg-[#C48C33]" />
           About Us
-          <span className="w-6 h-[2px] bg-[#C48C33]" />
+          <span className="w-8 sm:w-10 h-[2.5px] bg-[#C48C33]" />
         </div>
         <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-[#063B29] tracking-tight mb-4 leading-tight">
           Pakistan's Most Trusted <br />
@@ -235,7 +248,7 @@ const About = () => {
       {/* ══════════════════════════════════════════════════════════
           SIMPLE ACCORDION FAQS
       ══════════════════════════════════════════════════════════ */}
-      <section className="max-w-4xl mx-auto px-6 py-8 w-full">
+      <section id="faqs" className="max-w-4xl mx-auto px-6 py-8 w-full scroll-mt-20">
         <div className="text-center max-w-lg mx-auto mb-12">
           <span className="text-[#C48C33] font-bold text-xs uppercase tracking-[0.2em] block mb-2">
             Questions & Answers
