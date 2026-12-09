@@ -18,7 +18,6 @@ const validateUpdateProfile = (req, res, next) => {
     if (!first_name || !String(first_name).trim()) errors.push('First name is required');
     if (!last_name || !String(last_name).trim()) errors.push('Last name is required');
     if (!identity_type_id) errors.push('Identity type is required');
-    if (!identity_number || !String(identity_number).trim()) errors.push('Identity number is required');
     if (!country_id) errors.push('Country is required');
     if (!mobile || !String(mobile).trim()) errors.push('Mobile is required');
 
@@ -33,7 +32,7 @@ const validateUpdateProfile = (req, res, next) => {
     // Trim the normal string fields
     req.body.first_name = String(first_name).trim();
     req.body.last_name = String(last_name).trim();
-    req.body.identity_number = String(identity_number).trim();
+    req.body.identity_number = identity_number && String(identity_number).trim() !== '' ? String(identity_number).trim() : null;
     req.body.mobile = String(mobile).trim();
 
     if (middle_name) req.body.middle_name = String(middle_name).trim();

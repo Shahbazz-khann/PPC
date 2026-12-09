@@ -9,8 +9,14 @@ const getCustomerInspectionReports = async (userId) => {
         SELECT 
             pis.inspection_schedule_id AS "inspectionId",
             pis.property_id AS "propertyId",
-            pis.inspection_actual_date AS "inspectionDate",
-            pis.inspection_actual_time AS "inspectionTime",
+            TO_CHAR(pis.inspection_actual_date, 'YYYY-MM-DD') AS "inspectionDate",
+            TO_CHAR(pis.inspection_actual_time, 'HH12:MI AM') AS "inspectionTime",
+            TO_CHAR(pis.creation_date_time, 'YYYY-MM-DD') AS "scheduledDate",
+            TO_CHAR(pis.creation_date_time, 'HH12:MI AM') AS "scheduledTime",
+            CASE
+                WHEN pis.inspection_actual_date IS NOT NULL THEN 'Completed'
+                ELSE 'Scheduled'
+            END AS "status",
             pt.property_type_description AS "propertyType",
             soc.society_english AS "societyName",
             cit.city_english AS "cityName",
@@ -22,7 +28,7 @@ const getCustomerInspectionReports = async (userId) => {
                     json_build_object(
                         'employeeId', emp.employee_id,
                         'name', TRIM(CONCAT_WS(' ', emp.first_name, emp.middle_name, emp.last_name)),
-                        'designation', d.designation_english
+                        'designation', COALESCE(d.designation_english, 'Field Operations Officer')
                     )
                 ELSE null
             END AS "inspectedBy"
@@ -44,9 +50,8 @@ const getCustomerInspectionReports = async (userId) => {
             LIMIT 1
         ) pic ON true
         WHERE cust.user_id = $1
-          AND pis.inspection_actual_date IS NOT NULL
           AND pis.is_active = true
-        ORDER BY pis.inspection_actual_date DESC, pis.inspection_actual_time DESC, pis.inspection_schedule_id DESC
+        ORDER BY COALESCE(pis.inspection_actual_date, pis.creation_date_time::date) DESC, pis.inspection_schedule_id DESC
     `;
 
     const { rows } = await pool.query(query, [userId]);
@@ -63,8 +68,14 @@ const getCustomerInspectionReportById = async (userId, inspectionId) => {
         SELECT 
             pis.inspection_schedule_id AS "inspectionId",
             pis.property_id AS "propertyId",
-            pis.inspection_actual_date AS "inspectionDate",
-            pis.inspection_actual_time AS "inspectionTime",
+            TO_CHAR(pis.inspection_actual_date, 'YYYY-MM-DD') AS "inspectionDate",
+            TO_CHAR(pis.inspection_actual_time, 'HH12:MI AM') AS "inspectionTime",
+            TO_CHAR(pis.creation_date_time, 'YYYY-MM-DD') AS "scheduledDate",
+            TO_CHAR(pis.creation_date_time, 'HH12:MI AM') AS "scheduledTime",
+            CASE
+                WHEN pis.inspection_actual_date IS NOT NULL THEN 'Completed'
+                ELSE 'Scheduled'
+            END AS "status",
             pis.inspection_findings AS "findings",
             pis.inspection_remarks AS "remarks",
             CASE
@@ -72,7 +83,7 @@ const getCustomerInspectionReportById = async (userId, inspectionId) => {
                     json_build_object(
                         'employeeId', emp.employee_id,
                         'name', TRIM(CONCAT_WS(' ', emp.first_name, emp.middle_name, emp.last_name)),
-                        'designation', d.designation_english
+                        'designation', COALESCE(d.designation_english, 'Field Operations Officer')
                     )
                 ELSE null
             END AS "inspectedBy",
@@ -103,16 +114,38 @@ const getCustomerInspectionReportById = async (userId, inspectionId) => {
         ) pic ON true
         WHERE cust.user_id = $1
           AND pis.inspection_schedule_id = $2
-          AND pis.inspection_actual_date IS NOT NULL
           AND pis.is_active = true
     `;
 
     const { rows } = await pool.query(query, [userId, inspectionId]);
     if (!rows.length) return null;
-    
-    // Explicitly add checklist: [] for V1
+
     const report = rows[0];
-    report.checklist = [];
+    const checklistQuery = `
+        SELECT
+            COALESCE(NULLIF(TRIM(pid.custom_category), ''), CASE
+                WHEN pid.inspected_checklist_id = 1 THEN 'Structural & Civil Works'
+                WHEN pid.inspected_checklist_id = 2 THEN 'Electrical & Power Systems'
+                WHEN pid.inspected_checklist_id = 3 THEN 'Plumbing, Water & Drainage'
+                WHEN pid.inspected_checklist_id = 4 THEN 'Roofing, Bitumen & Weathering'
+                ELSE 'General Inspection'
+            END) AS category,
+            COALESCE(NULLIF(TRIM(pid.custom_item_title), ''), CASE
+                WHEN pid.inspected_checklist_id = 1 THEN 'Foundation, Beams & Columns'
+                WHEN pid.inspected_checklist_id = 2 THEN 'Main DB Box, Circuit Breakers & Earthing'
+                WHEN pid.inspected_checklist_id = 3 THEN 'PPR-C Piping & Water Pressure'
+                WHEN pid.inspected_checklist_id = 4 THEN 'Rooftop Bitumen & Water Drainage'
+                ELSE 'Inspection Checklist Item'
+            END) AS item,
+            ics.status_description AS status,
+            pid.inspected_checklist_remarks AS remarks
+        FROM property_inspected_details pid
+        JOIN inspection_checklist_statuses ics ON pid.inspection_checklist_status_id = ics.inspection_checklist_status_id
+        WHERE pid.inspected_schedule_id = $1 AND pid.is_active = true
+        ORDER BY pid.inspected_detail_id ASC
+    `;
+    const clRes = await pool.query(checklistQuery, [inspectionId]);
+    report.checklist = clRes.rows;
     return report;
 };
 

@@ -4,6 +4,7 @@ const {
   getAdminInspectionById: fetchInspectionById,
   updateAdminInspectionFindings: updateInspectionFindingsModel,
   updateAdminInspectionChecklistItem: updateInspectionChecklistItemModel,
+  completeAdminInspection: completeInspectionModel,
   getAdminInspectionOptions: fetchInspectionOptionsModel,
   createAdminInspection: createInspectionModel,
 } = require('../../models/Admin/inspections.model');
@@ -141,9 +142,9 @@ const updateInspectionFindings = async (req, res) => {
 const updateChecklistItem = async (req, res) => {
   try {
     const { id, detailId } = req.params;
-    const { status_id, remarks } = req.body;
+    const { status_id, remarks, item_title, category } = req.body;
 
-    const updatedItem = await updateInspectionChecklistItemModel(id, detailId, { status_id, remarks });
+    const updatedItem = await updateInspectionChecklistItemModel(id, detailId, { status_id, remarks, item_title, category });
 
     if (!updatedItem) {
       return res.status(404).json({
@@ -235,12 +236,60 @@ const createInspection = async (req, res) => {
   }
 };
 
+/**
+ * Controller handler for marking an inspection as completed.
+ * PATCH /api/v1/admin/inspections/:id/complete
+ */
+const completeInspection = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const adminUserId = req.user?.user_id || req.user?.id || null;
+    const { actualDate, actualTime, findings, remarks } = req.body || {};
+    const inspection = await completeInspectionModel(id, { actualDate, actualTime, findings, remarks });
+
+    if (!inspection) {
+      return res.status(404).json({
+        success: false,
+        message: 'Inspection report not found',
+      });
+    }
+
+    if (inspection.user_id) {
+      notifyUser({
+        userId: inspection.user_id,
+        actorId: adminUserId,
+        title: 'Inspection Completed',
+        message: `Your inspection report (${inspection.formatted_id || `#${inspection.id}`}) for ${inspection.property_title || inspection.formatted_property_id} is now completed.`,
+        type: 'inspection',
+        linkUrl: `/customer/inspection-reports/${inspection.id}`,
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Inspection marked as completed successfully',
+      data: inspection,
+    });
+  } catch (error) {
+    if (logger && logger.error) {
+      logger.error('Error in completeInspection controller:', error);
+    } else {
+      console.error('Error in completeInspection controller:', error);
+    }
+    return res.status(500).json({
+      success: false,
+      message: error.message || 'Failed to complete inspection report',
+    });
+  }
+};
+
 module.exports = {
   getInspectionStats,
   getInspections,
   getInspectionById,
   updateInspectionFindings,
   updateChecklistItem,
+  completeInspection,
   getInspectionOptions,
   createInspection,
 };

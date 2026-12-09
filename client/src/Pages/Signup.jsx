@@ -168,10 +168,10 @@ const Signup = () => {
       </div>
 
         {/* RIGHT SECTION - White Rounded Authentication Card */}
-        <div className="relative lg:w-1/2 w-full flex items-center justify-center p-4 sm:p-6 md:p-8 lg:p-12 z-10 pb-12 sm:pb-16 lg:min-h-screen">
-          <div className="w-full max-w-[520px] bg-white rounded-2xl sm:rounded-3xl shadow-2xl p-5 sm:p-8 lg:p-10 text-gray-800 my-auto mx-auto lg:mx-0 lg:mr-auto lg:ml-4 xl:ml-12 border border-gray-100">
+        <div className="relative lg:w-1/2 w-full flex items-center justify-center p-4 sm:p-6 lg:p-6 z-10 lg:min-h-screen">
+          <div className="w-full max-w-[520px] bg-white rounded-2xl sm:rounded-3xl shadow-2xl px-5 pt-4 pb-3 sm:px-8 sm:pt-5 sm:pb-3.5 lg:px-9 lg:pt-5 lg:pb-3.5 text-gray-800 my-auto mx-auto lg:mx-0 lg:mr-auto lg:ml-4 xl:ml-12 border border-gray-100">
             {/* Back to Home Link */}
-            <div className="mb-3 text-left rtl:text-right">
+            <div className="mb-6 text-left rtl:text-right">
               <Link
                 to="/"
                 className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-gray-500 hover:text-[#063B29] transition-colors group cursor-pointer"
@@ -182,11 +182,11 @@ const Signup = () => {
             </div>
 
             {/* Header */}
-            <div className="mb-4 sm:mb-6 text-left rtl:text-right">
-              <h3 className="text-xl sm:text-3xl font-bold text-[#1E293B] tracking-tight">
+            <div className="mb-3 sm:mb-3.5 text-left rtl:text-right">
+              <h3 className="text-xl sm:text-2xl font-bold text-[#1E293B] tracking-tight">
                 {isVerifying ? t('public:verifyEmailTitle') : t('public:createAccount')}
               </h3>
-              <p className="text-xs sm:text-sm text-gray-500 mt-1 sm:mt-1.5 font-medium">
+              <p className="text-sm text-gray-500 mt-0.5 sm:mt-6 font-medium">
                 {isVerifying ? `${t('public:enterCodeSentTo')} ${registeredEmail}` : t('public:signUpToGetStarted')}
               </p>
             </div>
@@ -199,7 +199,7 @@ const Signup = () => {
 
             {/* Form */}
             {isVerifying ? (
-              <form className="space-y-4" onSubmit={handleVerify}>
+              <form className="space-y-3" onSubmit={handleVerify}>
                 <div>
                   <label className="block text-xs font-bold text-gray-700 mb-1.5 rtl:text-right">
                     {t('public:verificationCode')}
@@ -545,13 +545,13 @@ const Signup = () => {
             )}
 
             {/* Bottom Card Footer - Login Navigation */}
-            <div className="flex items-center justify-center mt-6 pt-5 border-t border-gray-100">
-              <span className="text-[11px] sm:text-sm text-gray-600 font-medium">
+            <div className="flex items-center justify-center mt-2.5 pt-2 sm:mt-3 sm:pt-2.5 border-t border-gray-100">
+              <span className="text-[11px] sm:text-xs text-gray-600 font-medium">
                 {t('public:alreadyHaveAccount')}{' '}
                 <Link
                   to={redirectUrl ? `/login?redirect=${encodeURIComponent(redirectUrl)}` : "/login"}
                   replace
-                  className="inline-block p-1 text-[#B8860B] hover:text-[#966d09] font-semibold transition-colors"
+                  className="inline-block px-1 py-0.5 text-[#B8860B] hover:text-[#966d09] font-semibold transition-colors"
                 >
                   {t('public:login')}
                 </Link>

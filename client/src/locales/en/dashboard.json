@@ -1,6 +1,6 @@
 {
   "greeting": "Good afternoon, {{name}}.",
-  "subtitle": "Here's what's happening across your properties this week — <br className='hidden sm:block' /> two listings are live, one service request is in progress.",
+  "subtitle": "Here's what's happening across your properties this week.",
   "addProperty": "Add Property",
   "createRequest": "Create Request",
   "forSale": "For Sale",

@@ -72,8 +72,16 @@ const updateCustomerProfileByUserId = async (userId, profileData) => {
             if (genderRes.rows.length === 0) throw new Error('Invalid or inactive Gender');
         }
 
-        const idRes = await client.query('SELECT 1 FROM identity_types WHERE identity_type_id = $1 AND is_active = true', [profileData.identity_type_id]);
+        const idRes = await client.query('SELECT identity_description FROM identity_types WHERE identity_type_id = $1 AND is_active = true', [profileData.identity_type_id]);
         if (idRes.rows.length === 0) throw new Error('Invalid or inactive Identity Type');
+
+        const isNotToDisclose = String(idRes.rows[0].identity_description || '').trim().toLowerCase() === 'not to disclose';
+        if (!isNotToDisclose && (!profileData.identity_number || !String(profileData.identity_number).trim())) {
+            const err = new Error('Identity number is required');
+            err.statusCode = 400;
+            throw err;
+        }
+        const finalIdentityNumber = isNotToDisclose ? null : String(profileData.identity_number).trim();
 
         const countryRes = await client.query('SELECT country_english FROM countries WHERE country_id = $1 AND is_active = true', [profileData.country_id]);
         if (countryRes.rows.length === 0) throw new Error('Invalid or inactive Country');
@@ -107,7 +115,7 @@ const updateCustomerProfileByUserId = async (userId, profileData) => {
             profileData.customer_title_id,
             profileData.gender_id || null,
             profileData.identity_type_id,
-            profileData.identity_number,
+            finalIdentityNumber,
             profileData.first_name,
             profileData.middle_name || null,
             profileData.last_name,

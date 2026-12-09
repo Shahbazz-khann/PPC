@@ -7,6 +7,7 @@ const {
   getInspectionById,
   updateInspectionFindings,
   updateChecklistItem,
+  completeInspection,
   getInspectionOptions,
   createInspection,
 } = require('../../controller/Admin/inspections.controller');
@@ -100,6 +101,18 @@ router.patch(
   authorize('admin'),
   validateUpdateChecklistItem,
   updateChecklistItem
+);
+
+/**
+ * PATCH /api/v1/admin/inspections/:id/complete
+ * Mark an inspection as completed and record actual date/time.
+ */
+router.patch(
+  '/:id/complete',
+  authenticate,
+  authorize('admin'),
+  validateInspectionId,
+  completeInspection
 );
 
 module.exports = router;

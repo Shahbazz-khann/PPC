@@ -63,9 +63,12 @@ import AdminCustomers from '../Pages/Admin/customers/AdminCustomers';
 import AdminCustomerDetails from '../Pages/Admin/customers/AdminCustomerDetails';
 import AdminProperties from '../Pages/Admin/properties/AdminProperties';
 import AdminPropertyAdd from '../Pages/Admin/properties/AdminPropertyAdd';
+import AdminPropertyDetails from '../Pages/Admin/properties/AdminPropertyDetails';
 import AdminRequests from '../Pages/Admin/requests/AdminRequests';
 import AdminPropertyVisits from '../Pages/Admin/visits/AdminPropertyVisits';
+import AdminPropertyVisitDetails from '../Pages/Admin/visits/AdminPropertyVisitDetails';
 import AdminInspectionReports from '../Pages/Admin/inspections/AdminInspectionReports';
+import AdminInspectionReportDetails from '../Pages/Admin/inspections/AdminInspectionReportDetails';
 import AdminMessagesList from '../Pages/admin/messages/AdminMessagesList';
 import AdminMessageDetails from '../Pages/admin/messages/AdminMessageDetails';
 import AdminMessageCreate from '../Pages/admin/messages/AdminMessageCreate';
@@ -223,10 +226,14 @@ const Approutes = () => {
             <Route path="customers/:customerId" element={<AdminCustomerDetails />} />
             <Route path="properties" element={<AdminProperties />} />
             <Route path="properties/new" element={<AdminPropertyAdd />} />
+            <Route path="properties/:propertyId" element={<AdminPropertyDetails />} />
             <Route path="requests" element={<AdminRequests />} />
             <Route path="property-visits" element={<AdminPropertyVisits />} />
+            <Route path="property-visits/:visitId" element={<AdminPropertyVisitDetails />} />
             <Route path="visits" element={<AdminPropertyVisits />} />
+            <Route path="visits/:visitId" element={<AdminPropertyVisitDetails />} />
             <Route path="inspection-reports" element={<AdminInspectionReports />} />
+            <Route path="inspection-reports/:inspectionId" element={<AdminInspectionReportDetails />} />
             <Route path="verification-reports" element={<Navigate to="/admin/properties" replace />} />
 
             {/* Messages / Inbox */}

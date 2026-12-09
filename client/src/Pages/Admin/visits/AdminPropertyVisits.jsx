@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   Calendar,
@@ -53,13 +53,11 @@ import { resolveMediaUrl } from '../../../Services/Api';
 import {
   getAdminVisits,
   getAdminVisitStats,
-  getAdminVisitById,
   getAdminVisitOptions,
   createAdminVisit,
   rescheduleAdminVisit,
   completeAdminVisit,
   cancelAdminVisit,
-  updateAdminVisitRemarks,
 } from '../../../Services/admin.services';
 
 const formatDate = (isoOrDateStr) => {
@@ -111,6 +109,7 @@ const getVisitStatusBadge = (status) => {
 
 const AdminPropertyVisits = () => {
   const { t } = useTranslation(['admin', 'visits', 'common']);
+  const navigate = useNavigate();
 
   // --- Main Dataset State ---
   const [visits, setVisits] = useState([]);
@@ -137,13 +136,6 @@ const AdminPropertyVisits = () => {
   const [pageSize, setPageSize] = useState(10);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
-
-  // --- 360° Inspection Drawer ---
-  const [selectedVisit, setSelectedVisit] = useState(null);
-  const [drawerLoading, setDrawerLoading] = useState(false);
-  const [isEditingRemarks, setIsEditingRemarks] = useState(false);
-  const [editedRemarks, setEditedRemarks] = useState('');
-  const [savingRemarks, setSavingRemarks] = useState(false);
 
   // --- Action Modals ---
   const [scheduleModalOpen, setScheduleModalOpen] = useState(false);
@@ -283,47 +275,11 @@ const AdminPropertyVisits = () => {
     fetchVisits();
   }, [fetchVisits]);
 
-  // Open 360 Inspection Drawer and fetch deep visit details
-  const handleOpenDrawer = async (v) => {
-    setSelectedVisit(v);
-    setEditedRemarks(v.employee_remarks || '');
-    setIsEditingRemarks(false);
-    setDrawerLoading(true);
-    try {
-      const res = await getAdminVisitById(v.id);
-      if (res?.success && res?.data) {
-        setSelectedVisit(res.data);
-        setEditedRemarks(res.data.employee_remarks || '');
-      }
-    } catch (err) {
-      console.warn('Failed to load full visit details:', err);
-    } finally {
-      setDrawerLoading(false);
-    }
-  };
-
-  // Super Admin: Direct Save/Update of PPC Representative Findings
-  const handleSaveFindings = async () => {
-    if (!selectedVisit) return;
-    setSavingRemarks(true);
-    try {
-      const res = await updateAdminVisitRemarks(selectedVisit.id, { remarks: editedRemarks });
-      if (res?.success && res?.data) {
-        setSelectedVisit(res.data);
-        setIsEditingRemarks(false);
-        showToast('PPC Representative findings updated successfully!');
-        setVisits((prev) =>
-          prev.map((v) => (v.id === selectedVisit.id ? { ...v, employee_remarks: editedRemarks } : v))
-        );
-      } else {
-        showToast(res?.message || 'Failed to update findings');
-      }
-    } catch (err) {
-      console.error('Error updating findings:', err);
-      showToast(err?.response?.data?.message || err?.message || 'Failed to update findings');
-    } finally {
-      setSavingRemarks(false);
-    }
+  // Navigate to full Visit Details page
+  const handleOpenVisitPage = (v) => {
+    navigate(`/admin/property-visits/${v.id}`, {
+      state: { visit: v }
+    });
   };
 
   // Reset Filters
@@ -401,9 +357,6 @@ const AdminPropertyVisits = () => {
       if (res?.success) {
         showToast(`Visit ${completeModal.visit.formatted_id} marked as Completed.`);
         setCompleteModal({ isOpen: false, visit: null, actualDate: '', actualTime: '', employeeRemarks: '' });
-        if (selectedVisit && selectedVisit.id === targetId) {
-          setSelectedVisit(res.data);
-        }
         await Promise.all([fetchVisits(), fetchStats()]);
       } else {
         showToast(res?.message || 'Failed to complete visit');
@@ -438,9 +391,6 @@ const AdminPropertyVisits = () => {
       if (res?.success) {
         showToast(`Visit ${rescheduleModal.visit.formatted_id} rescheduled to ${formatDate(newDate)}.`);
         setRescheduleModal({ isOpen: false, visit: null, newDate: '', newTime: '', reason: '' });
-        if (selectedVisit && selectedVisit.id === targetId) {
-          setSelectedVisit(res.data);
-        }
         await Promise.all([fetchVisits(), fetchStats()]);
       } else {
         showToast(res?.message || 'Failed to reschedule visit');
@@ -831,7 +781,7 @@ const AdminPropertyVisits = () => {
                     return (
                       <tr
                         key={v.id}
-                        onClick={() => handleOpenDrawer(v)}
+                        onClick={() => handleOpenVisitPage(v)}
                         className="hover:bg-amber-50/20 transition-colors group cursor-pointer"
                       >
                         {/* 1. Visit ID & Created At */}
@@ -967,19 +917,19 @@ const AdminPropertyVisits = () => {
                             ) : (
                               <button
                                 type="button"
-                                onClick={() => handleOpenDrawer(v)}
+                                onClick={() => handleOpenVisitPage(v)}
                                 className="px-2.5 py-1 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-xs font-semibold transition-colors"
                               >
                                 View Report
                               </button>
                             )}
 
-                            {/* View Drawer Button */}
+                            {/* View Details Page Button */}
                             <button
                               type="button"
-                              onClick={() => handleOpenDrawer(v)}
+                              onClick={() => handleOpenVisitPage(v)}
                               className="p-1.5 text-gray-400 hover:text-[#1a2b25] hover:bg-gray-100 rounded-lg transition-colors"
-                              title="360° Visit Inspection"
+                              title="View Visit Details"
                             >
                               <Eye className="w-4 h-4" />
                             </button>
@@ -1045,7 +995,7 @@ const AdminPropertyVisits = () => {
               return (
                 <div
                   key={v.id}
-                  onClick={() => handleOpenDrawer(v)}
+                  onClick={() => handleOpenVisitPage(v)}
                   className="bg-white rounded-[24px] overflow-hidden shadow-sm border border-gray-100 flex flex-col justify-between hover:shadow-md transition-all cursor-pointer group"
                 >
                   {/* Property Image Cover */}
@@ -1138,7 +1088,7 @@ const AdminPropertyVisits = () => {
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          handleOpenDrawer(v);
+                          handleOpenVisitPage(v);
                         }}
                         className="text-xs font-bold text-gray-600 hover:text-[#1a2b25] inline-flex items-center gap-1"
                       >
@@ -1175,336 +1125,6 @@ const AdminPropertyVisits = () => {
           </div>
         )}
       </div>
-
-      {/* ========================================================================= */}
-      {/* 360° INSPECTION DRAWER                                                    */}
-      {/* ========================================================================= */}
-      {selectedVisit && (
-        <div className="fixed inset-0 z-50 overflow-hidden bg-black/40 backdrop-blur-xs flex justify-end">
-          <div className="bg-white w-full max-w-xl h-full shadow-2xl flex flex-col justify-between animate-in slide-in-from-right duration-300">
-            {/* Drawer Header */}
-            <div className="p-6 border-b border-gray-100 flex items-center justify-between bg-white sticky top-0 z-10">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 border border-amber-200 flex items-center justify-center">
-                  <Calendar size={20} className="text-[#C59B27]" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs font-bold text-[#1a2b25] bg-gray-100 px-2 py-0.5 rounded">
-                      {selectedVisit.formatted_id}
-                    </span>
-                    <span
-                      className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${
-                        getVisitStatusBadge(selectedVisit.status).bg
-                      }`}
-                    >
-                      {selectedVisit.status}
-                    </span>
-                    {drawerLoading && (
-                      <span className="inline-flex items-center gap-1 text-[11px] text-gray-500 font-normal">
-                        <Loader2 className="w-3 h-3 text-[#C59B27] animate-spin" />
-                        Loading details...
-                      </span>
-                    )}
-                  </div>
-                  <h2 className="text-base font-bold text-gray-900 mt-1">
-                    Viewing Inspection Appointment
-                  </h2>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedVisit(null)}
-                className="w-8 h-8 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-gray-600 flex items-center justify-center transition-colors"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            {/* Drawer Body Scrollable */}
-            <div className="p-6 overflow-y-auto space-y-6 flex-1">
-              {/* Target Property Card */}
-              <div className="bg-[#FAF8F3] rounded-2xl p-5 border border-gray-100 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
-                    Target Property Listing
-                  </span>
-                  <Link
-                    to="/admin/properties"
-                    className="text-xs font-bold text-[#C59B27] hover:underline inline-flex items-center gap-1"
-                  >
-                    Open in Properties <ExternalLink size={12} />
-                  </Link>
-                </div>
-                <div className="flex gap-3.5">
-                  <div className="w-20 h-20 rounded-xl overflow-hidden bg-gray-200 border border-gray-200 shrink-0">
-                    <img
-                      src={resolveMediaUrl(selectedVisit.property_image) || PropHouse}
-                      alt={selectedVisit.property_title}
-                      onError={(e) => {
-                        e.currentTarget.onerror = null;
-                        e.currentTarget.src = PropHouse;
-                      }}
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <span className="text-xs font-mono font-bold text-[#C59B27]">
-                      {selectedVisit.formatted_property_id} • {selectedVisit.property_type}
-                    </span>
-                    <h3 className="text-sm font-bold text-gray-900 leading-snug">
-                      {selectedVisit.property_title}
-                    </h3>
-                    <p className="text-xs text-gray-500 flex items-center gap-1">
-                      <MapPin size={12} className="text-gray-400" />
-                      {selectedVisit.society}, {selectedVisit.city}
-                    </p>
-                    <p className="text-xs font-bold text-emerald-700">
-                      PKR {selectedVisit.demand_amount}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Visitor Customer Profile */}
-              <div className="bg-white rounded-2xl p-5 border border-gray-200 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
-                    Visitor Customer Profile
-                  </span>
-                  <Link
-                    to={`/admin/customers/${selectedVisit.visitor_customer_id}`}
-                    className="text-xs font-bold text-[#C59B27] hover:underline inline-flex items-center gap-1"
-                  >
-                    View Customer Profile <ExternalLink size={12} />
-                  </Link>
-                </div>
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-[#1a2b25] text-white flex items-center justify-center font-bold text-sm">
-                    {selectedVisit.customer_name?.charAt(0) || 'C'}
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-bold text-gray-900">{selectedVisit.customer_name}</h3>
-                    <p className="text-xs text-gray-500">Customer ID: #{selectedVisit.visitor_customer_id}</p>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2 pt-2 border-t border-gray-100">
-                  <a
-                    href={`tel:${selectedVisit.customer_mobile}`}
-                    className="flex items-center gap-2 p-2 rounded-xl bg-gray-50 border border-gray-200 text-xs font-semibold text-gray-700 hover:bg-gray-100 transition-colors"
-                  >
-                    <Phone size={14} className="text-emerald-600" />
-                    <span>{selectedVisit.customer_mobile || 'No Mobile'}</span>
-                  </a>
-                  <a
-                    href={`mailto:${selectedVisit.customer_email}`}
-                    className="flex items-center gap-2 p-2 rounded-xl bg-gray-50 border border-gray-200 text-xs font-semibold text-gray-700 hover:bg-gray-100 transition-colors truncate"
-                  >
-                    <Mail size={14} className="text-blue-600 shrink-0" />
-                    <span className="truncate">{selectedVisit.customer_email || 'No Email'}</span>
-                  </a>
-                </div>
-              </div>
-
-              {/* Schedule vs Actual Timings */}
-              <div className="grid grid-cols-2 gap-3">
-                <div className="p-4 rounded-xl border border-blue-200 bg-blue-50/50 space-y-1">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700 block">
-                    Scheduled Slot
-                  </span>
-                  <p className="text-xs font-bold text-gray-900 flex items-center gap-1">
-                    <Calendar size={13} className="text-blue-600" />
-                    {formatDate(selectedVisit.visit_scheduled_date)}
-                  </p>
-                  <p className="text-xs text-gray-600 flex items-center gap-1">
-                    <Clock size={12} className="text-gray-400" />
-                    {selectedVisit.visit_scheduled_time || '11:00 AM'}
-                  </p>
-                </div>
-
-                <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50/50 space-y-1">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 block">
-                    Actual Conducted
-                  </span>
-                  {selectedVisit.visit_actual_date ? (
-                    <>
-                      <p className="text-xs font-bold text-gray-900 flex items-center gap-1">
-                        <CheckCircle2 size={13} className="text-emerald-600" />
-                        {formatDate(selectedVisit.visit_actual_date)}
-                      </p>
-                      <p className="text-xs text-gray-600 flex items-center gap-1">
-                        <Clock size={12} className="text-gray-400" />
-                        {selectedVisit.visit_actual_time || '11:30 AM'}
-                      </p>
-                    </>
-                  ) : (
-                    <p className="text-xs text-gray-400 italic pt-1">Visit pending conduct</p>
-                  )}
-                </div>
-              </div>
-
-              {/* Assigned PPC Field Officer */}
-              <div className="bg-gray-50 p-4 rounded-xl border border-gray-200 space-y-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 block">
-                  Assigned PPC Field Officer
-                </span>
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-amber-500/10 text-[#C59B27] flex items-center justify-center font-bold text-xs">
-                    <UserCheck size={18} />
-                  </div>
-                  <div>
-                    <h4 className="text-xs font-bold text-gray-900">{selectedVisit.employee_name}</h4>
-                    <p className="text-[11px] text-gray-500">{selectedVisit.employee_designation}</p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Remarks Exchange (Officer vs Visitor) */}
-              <div className="space-y-3">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 block">
-                  Visit Findings & Remarks
-                </span>
-
-                {/* Officer Findings (Super Admin can view & edit anytime) */}
-                <div className="p-4 rounded-xl bg-gray-50 border border-gray-200 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-[#1a2b25]">
-                      <ShieldCheck size={14} className="text-emerald-600" />
-                      <span>PPC Representative Findings:</span>
-                    </div>
-                    {!isEditingRemarks ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditedRemarks(selectedVisit.employee_remarks || '');
-                          setIsEditingRemarks(true);
-                        }}
-                        className="inline-flex items-center gap-1 text-[11px] font-bold text-[#C59B27] hover:text-[#a07d1c] transition-colors"
-                      >
-                        <Edit3 size={12} />
-                        {selectedVisit.employee_remarks ? 'Edit Findings' : '+ Add Findings'}
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setIsEditingRemarks(false)}
-                        className="text-[11px] font-semibold text-gray-500 hover:text-gray-700"
-                      >
-                        Cancel
-                      </button>
-                    )}
-                  </div>
-
-                  {isEditingRemarks ? (
-                    <div className="space-y-2.5 pt-1">
-                      <textarea
-                        rows={3}
-                        value={editedRemarks}
-                        onChange={(e) => setEditedRemarks(e.target.value)}
-                        placeholder="Write PPC Representative inspection observations, property status, client feedback, or findings..."
-                        className="w-full border border-gray-300 rounded-xl p-2.5 text-xs bg-white focus:ring-2 focus:ring-[#C59B27] focus:outline-none"
-                      />
-                      <div className="flex justify-end gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setIsEditingRemarks(false)}
-                          className="px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-semibold text-gray-600 hover:bg-gray-100"
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          type="button"
-                          disabled={savingRemarks}
-                          onClick={handleSaveFindings}
-                          className="px-3.5 py-1.5 rounded-lg bg-[#1a2b25] hover:bg-[#253c34] text-white text-xs font-bold flex items-center gap-1.5 shadow-sm disabled:opacity-50"
-                        >
-                          {savingRemarks && <Loader2 className="w-3 h-3 animate-spin" />}
-                          <Save size={12} />
-                          {savingRemarks ? 'Saving...' : 'Save Findings'}
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <p className="text-xs text-gray-700 leading-relaxed font-medium">
-                      {selectedVisit.employee_remarks || (
-                        <span className="text-gray-400 italic">
-                          No inspection findings recorded yet. Click &quot;+ Add Findings&quot; to write notes.
-                        </span>
-                      )}
-                    </p>
-                  )}
-                </div>
-
-                {/* Visitor Customer Feedback */}
-                <div className="p-4 rounded-xl bg-amber-50/60 border border-amber-200 space-y-1.5">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-amber-900">
-                    <MessageSquare size={14} className="text-[#C59B27]" />
-                    <span>Customer / Visitor Remarks:</span>
-                  </div>
-                  <p className="text-xs text-gray-700 leading-relaxed font-medium">
-                    {selectedVisit.visitor_remarks || 'Visitor has not submitted feedback yet.'}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* Drawer Bottom Action Bar */}
-            <div className="p-5 border-t border-gray-100 bg-white sticky bottom-0 flex items-center justify-between gap-3">
-              <button
-                type="button"
-                onClick={() => setSelectedVisit(null)}
-                className="px-4 py-2.5 rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50 text-xs font-semibold transition-colors"
-              >
-                Close Drawer
-              </button>
-
-              <div className="flex items-center gap-2">
-                {selectedVisit.status !== 'Completed' && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setRescheduleModal({
-                        isOpen: true,
-                        visit: selectedVisit,
-                        newDate: selectedVisit.visit_scheduled_date,
-                        newTime: selectedVisit.visit_scheduled_time || '11:00 AM',
-                        reason: ''
-                      })
-                    }
-                    className="px-3.5 py-2.5 rounded-xl border border-gray-200 hover:bg-gray-50 text-xs font-semibold text-gray-700 transition-colors"
-                  >
-                    Reschedule
-                  </button>
-                )}
-
-                {selectedVisit.status !== 'Completed' ? (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setCompleteModal({
-                        isOpen: true,
-                        visit: selectedVisit,
-                        actualDate: new Date().toISOString().split('T')[0],
-                        actualTime: '11:30 AM',
-                        employeeRemarks: selectedVisit.employee_remarks || ''
-                      })
-                    }
-                    className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors shadow-sm flex items-center gap-1.5"
-                  >
-                    <CheckCircle2 size={15} />
-                    Complete Visit
-                  </button>
-                ) : (
-                  <span className="text-xs font-semibold text-emerald-700 flex items-center gap-1 px-3">
-                    <CheckCircle2 size={14} /> Completed
-                  </span>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* ========================================================================= */}
       {/* SCHEDULE NEW VISIT MODAL                                                  */}

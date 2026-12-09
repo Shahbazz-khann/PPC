@@ -88,6 +88,8 @@ const getAdminRequests = async (options = {}) => {
         OR ps.service_english ILIKE $${searchIdx}
         OR pp.purpose_description ILIKE $${searchIdx}
         OR cr.request_description ILIKE $${searchIdx}
+        OR cit_srv.city_english ILIKE $${searchIdx}
+        OR cr.service_location ILIKE $${searchIdx}
       )`);
     } else {
       whereConditions.push(`(
@@ -97,6 +99,8 @@ const getAdminRequests = async (options = {}) => {
         OR ps.service_english ILIKE $${searchIdx}
         OR pp.purpose_description ILIKE $${searchIdx}
         OR cr.request_description ILIKE $${searchIdx}
+        OR cit_srv.city_english ILIKE $${searchIdx}
+        OR cr.service_location ILIKE $${searchIdx}
       )`);
     }
   }
@@ -126,6 +130,7 @@ const getAdminRequests = async (options = {}) => {
     JOIN customers cu ON cr.customer_id = cu.customer_id
     LEFT JOIN property_purposes pp ON cr.request_purpose_id = pp.purpose_id
     LEFT JOIN ppc_services ps ON cr.service_id = ps.service_id
+    LEFT JOIN cities cit_srv ON cr.service_city_id = cit_srv.city_id
     LEFT JOIN customer_request_status_history sh ON cr.request_id = sh.request_id AND sh.is_active = true
     LEFT JOIN customer_request_status_types st ON sh.request_status_type_id = st.request_status_type_id
     ${whereClause}
@@ -163,6 +168,8 @@ const getAdminRequests = async (options = {}) => {
       pt_linked.property_type_description AS linked_property_type,
       soc_linked.society_english AS linked_society,
       cit_linked.city_english AS linked_city,
+      cit_srv.city_english AS service_city,
+      cr.service_location,
       cr.request_description AS description,
       cr.request_audio_url AS audio_url,
       cr.creation_date_time AS created_at,
@@ -178,12 +185,13 @@ const getAdminRequests = async (options = {}) => {
       pt_req.property_type_description AS req_property_type,
       soc_req.society_english AS req_society,
       cit_req.city_english AS req_city,
-      a_req.area_english AS req_area,
+      COALESCE(NULLIF(TRIM(pr.preferred_area), ''), a_req.area_english) AS req_area,
       cur_req.currency_symbol AS req_currency_symbol
     FROM customer_requests cr
     JOIN customers cu ON cr.customer_id = cu.customer_id
     LEFT JOIN property_purposes pp ON cr.request_purpose_id = pp.purpose_id
     LEFT JOIN ppc_services ps ON cr.service_id = ps.service_id
+    LEFT JOIN cities cit_srv ON cr.service_city_id = cit_srv.city_id
     LEFT JOIN properties prop_linked ON cr.property_id = prop_linked.property_id
     LEFT JOIN property_types pt_linked ON prop_linked.property_type_id = pt_linked.property_type_id
     LEFT JOIN areas a_linked ON prop_linked.area_id = a_linked.area_id
@@ -246,6 +254,8 @@ const getAdminRequestById = async (requestId) => {
       pt_linked.property_type_description AS linked_property_type,
       soc_linked.society_english AS linked_society,
       cit_linked.city_english AS linked_city,
+      cit_srv.city_english AS service_city,
+      cr.service_location,
       cr.request_description AS description,
       cr.request_audio_url AS audio_url,
       cr.creation_date_time AS created_at,
@@ -261,12 +271,13 @@ const getAdminRequestById = async (requestId) => {
       pt_req.property_type_description AS req_property_type,
       soc_req.society_english AS req_society,
       cit_req.city_english AS req_city,
-      a_req.area_english AS req_area,
+      COALESCE(NULLIF(TRIM(pr.preferred_area), ''), a_req.area_english) AS req_area,
       cur_req.currency_symbol AS req_currency_symbol
     FROM customer_requests cr
     JOIN customers cu ON cr.customer_id = cu.customer_id
     LEFT JOIN property_purposes pp ON cr.request_purpose_id = pp.purpose_id
     LEFT JOIN ppc_services ps ON cr.service_id = ps.service_id
+    LEFT JOIN cities cit_srv ON cr.service_city_id = cit_srv.city_id
     LEFT JOIN properties prop_linked ON cr.property_id = prop_linked.property_id
     LEFT JOIN property_types pt_linked ON prop_linked.property_type_id = pt_linked.property_type_id
     LEFT JOIN areas a_linked ON prop_linked.area_id = a_linked.area_id

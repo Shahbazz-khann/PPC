@@ -1,7 +1,7 @@
 import homeImg from '../assets/home.webp';
 import rentHouseImg from '../assets/RentHouse1.jpg';
 import propertyCareImg from '../assets/PropertyCare.webp';
-import constructionImg from '../assets/Construction.jpg';
+import constructionImg from '../assets/Renovation and construction.jpg';
 import legalServicesImg from '../assets/LegalServices.webp';
 import investmentAdvisoryImg from '../assets/InvestmentAdvisory.webp';
 import { useTranslation } from 'react-i18next';

@@ -64,6 +64,7 @@ const findUserByEmail = async (email) => {
             u.email,
             u.mobile,
             u.password_hash,
+            u.profile_image_url,
             u.date_of_registration,
             u.is_active
         FROM users u
@@ -176,6 +177,7 @@ const getUsers = async () => {
             u.mobile,
             u.user_type_id,
             ut.user_type_english,
+            u.profile_image_url,
             u.date_of_registration,
             u.is_active
         FROM users u
@@ -202,6 +204,7 @@ const getUserById = async (userId) => {
             u.mobile,
             u.user_type_id,
             ut.user_type_english,
+            u.profile_image_url,
             u.date_of_registration,
             u.is_active
         FROM users u

@@ -214,12 +214,11 @@ const CustomerDashboard = () => {
             <h1 className="text-2xl sm:text-3xl xl:text-4xl font-serif font-bold text-[#1a2b25] mb-4 sm:mb-0.5 tracking-tight leading-tight">
               {t('dashboard:greeting', { name: customerName })}
             </h1>
-            <p 
-              className="text-lg text-gray-600 font-medium leading-relaxed max-w-xl" 
-              dangerouslySetInnerHTML={{ __html: t('dashboard:subtitle') }}
-            />
+            <p className="text-lg text-gray-600 font-medium leading-relaxed max-w-xl">
+              {t('dashboard:subtitle')}
+            </p>
 
-            <div className="mt-2 flex flex-wrap items-center gap-4">
+            <div className="mt-4 flex flex-wrap items-center gap-4">
               <Link to="/customer/properties/new" className="flex items-center gap-2 px-6 py-3 bg-[#1a2b25] text-white rounded-full font-bold text-sm shadow-[0_4px_12px_rgba(26,43,37,0.2)] hover:bg-[#2c4232] hover:-translate-y-0.5 transition-all duration-300">
                 <Plus size={18} />
                 {t('dashboard:addProperty')}
@@ -237,7 +236,7 @@ const CustomerDashboard = () => {
       <div className="px-4 sm:px-6 lg:px-6 max-w-[1600px] mx-auto">
 
         {/* Summary Stats (Overlapping Hero) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 relative z-20 mt-4 sm:-mt-10 lg:-mt-16 mb-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 relative z-20 mt-4 sm:-mt-10 lg:-mt-24 mb-4">
           <SummaryCard
             title={t('dashboard:forSale')}
             value={loading ? "-" : String(summary.forSale).padStart(2, '0')}
@@ -255,20 +254,20 @@ const CustomerDashboard = () => {
             iconBgColor="bg-[#fdf7ee]"
           />
           <SummaryCard
-            title={t('dashboard:serviceRequests')}
-            value={loading ? "-" : String(summary.serviceRequests).padStart(2, '0')}
-            subtitle={t('dashboard:serviceRequestInProgress')}
-            icon={Wrench}
-            colorClass="bg-[#eef2f9] text-[#4d70a3]"
-            iconBgColor="bg-[#f4f7fb]"
-          />
-          <SummaryCard
             title={t('dashboard:totalProperties')}
             value={loading ? "-" : String(summary.totalProperties).padStart(2, '0')}
             subtitle={t('dashboard:acrossPortfolio')}
             icon={Home}
             colorClass="bg-[#faebe9] text-[#c46a62]"
             iconBgColor="bg-[#fdf3f2]"
+          />
+          <SummaryCard
+            title={t('dashboard:serviceRequests')}
+            value={loading ? "-" : String(summary.serviceRequests).padStart(2, '0')}
+            subtitle={t('dashboard:serviceRequestInProgress')}
+            icon={Wrench}
+            colorClass="bg-[#eef2f9] text-[#4d70a3]"
+            iconBgColor="bg-[#f4f7fb]"
           />
         </div>
 

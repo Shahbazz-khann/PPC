@@ -86,7 +86,7 @@ const validateInspectionId = (req, res, next) => {
  */
 const validateUpdateChecklistItem = (req, res, next) => {
   const { id, detailId } = req.params;
-  const { status_id, remarks } = req.body;
+  const { status_id, remarks, item_title, category } = req.body;
   const errors = [];
 
   if (!id || !/^[1-9]\d*$/.test(String(id))) {
@@ -106,6 +106,22 @@ const validateUpdateChecklistItem = (req, res, next) => {
 
   if (remarks !== undefined && remarks !== null && typeof remarks !== 'string') {
     errors.push('Remarks must be a string');
+  }
+
+  if (item_title !== undefined && item_title !== null) {
+    if (typeof item_title !== 'string' || item_title.trim() === '') {
+      errors.push('Checklist item title must be a non-empty string');
+    } else if (item_title.trim().length > 255) {
+      errors.push('Checklist item title must not exceed 255 characters');
+    }
+  }
+
+  if (category !== undefined && category !== null) {
+    if (typeof category !== 'string') {
+      errors.push('Checklist category must be a string');
+    } else if (category.trim().length > 150) {
+      errors.push('Checklist category must not exceed 150 characters');
+    }
   }
 
   if (errors.length > 0) {

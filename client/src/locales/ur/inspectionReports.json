@@ -1,8 +1,13 @@
 {
   "inspected": "معائنہ کیا گیا",
+  "scheduled": "شیڈول شدہ",
   "inspectionDate": "معائنے کی تاریخ",
   "inspectionTime": "معائنے کا وقت",
+  "scheduledDate": "مقررہ تاریخ",
+  "scheduledTime": "مقررہ وقت",
   "inspectedBy": "معائنہ کنندہ",
+  "assignedInspector": "تفویض کردہ انسپکٹر",
+  "scheduledInspectionNotice": "یہ آن سائٹ معائنہ شیڈول ہے۔ معائنہ مکمل ہونے کے بعد تفصیلی نتائج اور چیک لسٹ یہاں دستیاب ہوں گی۔",
   "inspectorInfoUnavailable": "انسپکٹر کی معلومات دستیاب نہیں ہے",
   "viewInspectionReport": "معائنے کی رپورٹ دیکھیں",
   "inspectionReports": "معائنے کی رپورٹس",

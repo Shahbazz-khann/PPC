@@ -132,7 +132,7 @@ const VisitCard = ({ visit }) => {
                     <MessageSquare size={12} className="text-[#1E5631]" /> {t('visits:yourRemarks')}
                   </span>
                   <p className="text-xs font-semibold text-gray-600 line-clamp-3 leading-relaxed mb-3">"{visit.visitorRemarks}"</p>
-                  <Link to={`/customer/visits/${visit.visitId}`} className="text-[#B8860B] text-xs font-bold hover:underline flex items-center gap-1">
+                  <Link to={`/customer/visits/${visit.visitId}#remarks`} className="text-[#B8860B] text-xs font-bold hover:underline flex items-center gap-1">
                     <Edit2 size={12} /> {t('visits:editRemarks')}
                   </Link>
                 </div>
@@ -140,7 +140,7 @@ const VisitCard = ({ visit }) => {
                 <div className="bg-[#FFF4E5]/50 p-4 rounded-xl border border-[#B8860B]/20 flex flex-col items-start">
                   <span className="block text-[10px] font-bold text-[#B8860B] uppercase tracking-wider mb-1">{t('visits:remarksPending')}</span>
                   <p className="text-xs font-medium text-gray-600 mb-3">{t('visits:canAddRemarks')}</p>
-                  <Link to={`/customer/visits/${visit.visitId}`} className="text-xs font-bold bg-white text-[#B8860B] border border-[#B8860B]/20 px-3 py-1.5 rounded-lg shadow-sm hover:bg-[#faf7f2] flex items-center gap-1.5 transition-colors">
+                  <Link to={`/customer/visits/${visit.visitId}#remarks`} className="text-xs font-bold bg-white text-[#B8860B] border border-[#B8860B]/20 px-3 py-1.5 rounded-lg shadow-sm hover:bg-[#faf7f2] flex items-center gap-1.5 transition-colors">
                     <Plus size={12} /> {t('visits:addRemarks')}
                   </Link>
                 </div>

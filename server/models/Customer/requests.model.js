@@ -29,7 +29,9 @@ const getCustomerRequests = async (userId) => {
                 cr.property_id AS "propertyId",
                 COALESCE(pt.property_type_description, pt_req.property_type_description) AS "propertyType",
                 COALESCE(s.society_english, soc_req.society_english) AS "societyName",
-                cit_req.city_english AS "cityName",
+                COALESCE(cit_req.city_english, cit_srv.city_english) AS "cityName",
+                cit_srv.city_english AS "serviceCity",
+                cr.service_location AS "serviceLocation",
                 cr.request_description AS description,
                 cr.creation_date_time AS "createdAt",
                 st.request_status_english AS status,
@@ -39,6 +41,7 @@ const getCustomerRequests = async (userId) => {
             LEFT JOIN property_purposes pp ON cr.request_purpose_id = pp.purpose_id
             -- PPC Service Request Join
             LEFT JOIN ppc_services ps ON cr.service_id = ps.service_id
+            LEFT JOIN cities cit_srv ON cr.service_city_id = cit_srv.city_id
             -- Property Label Joins (for frontend display)
             LEFT JOIN properties pr ON cr.property_id = pr.property_id
             LEFT JOIN property_types pt ON pr.property_type_id = pt.property_type_id
@@ -93,8 +96,10 @@ const getCustomerRequestById = async (userId, requestId) => {
                 cr.property_id AS "propertyId",
                 COALESCE(pt.property_type_description, pt_req.property_type_description) AS "propertyType",
                 COALESCE(s.society_english, soc_req.society_english) AS "societyName",
-                cit_req.city_english AS "cityName",
-                a_req.area_english AS "areaName",
+                COALESCE(cit_req.city_english, cit_srv.city_english) AS "cityName",
+                cit_srv.city_english AS "serviceCity",
+                cr.service_location AS "serviceLocation",
+                COALESCE(NULLIF(TRIM(req_p.preferred_area), ''), a_req.area_english) AS "areaName",
                 req_p.minimum_budget AS "minBudget",
                 req_p.maximum_budget AS "maxBudget",
                 req_p.minimum_size AS "minSize",
@@ -112,6 +117,7 @@ const getCustomerRequestById = async (userId, requestId) => {
             LEFT JOIN property_purposes pp ON cr.request_purpose_id = pp.purpose_id
             -- PPC Service Request Join
             LEFT JOIN ppc_services ps ON cr.service_id = ps.service_id
+            LEFT JOIN cities cit_srv ON cr.service_city_id = cit_srv.city_id
             -- Property Label Joins (for frontend display)
             LEFT JOIN properties pr ON cr.property_id = pr.property_id
             LEFT JOIN property_types pt ON pr.property_type_id = pt.property_type_id
@@ -189,6 +195,9 @@ const createCustomerRequest = async (userId, data) => {
             isOwner = String(propRes.rows[0].customer_id) === String(customerId);
         }
 
+        let serviceCityId = null;
+        let serviceLocationText = null;
+
         if (isServiceReq) {
             // Service Validation
             const srvRes = await client.query('SELECT service_id FROM ppc_services WHERE service_id = $1 AND is_active = true', [data.serviceId]);
@@ -197,7 +206,33 @@ const createCustomerRequest = async (userId, data) => {
                 err.statusCode = 400;
                 throw err;
             }
-            // Optional property ID already validated above if present.
+
+            // When no registered property is linked, require City and Location
+            if (!data.propertyId) {
+                const loc = data.serviceLocation || {};
+                const parsedCityId = loc.cityId ? parseInt(loc.cityId, 10) : null;
+                const trimmedLocation = (loc.location || '').trim();
+
+                if (!parsedCityId || isNaN(parsedCityId)) {
+                    const err = new Error('Please select a city for the service location.');
+                    err.statusCode = 400;
+                    throw err;
+                }
+                const cityRes = await client.query('SELECT city_id FROM cities WHERE city_id = $1 AND is_active = true', [parsedCityId]);
+                if (cityRes.rows.length === 0) {
+                    const err = new Error('Selected service city is invalid or inactive.');
+                    err.statusCode = 400;
+                    throw err;
+                }
+                if (!trimmedLocation) {
+                    const err = new Error('Please enter the location where you need this service.');
+                    err.statusCode = 400;
+                    throw err;
+                }
+
+                serviceCityId = parsedCityId;
+                serviceLocationText = trimmedLocation;
+            }
         }
 
         if (isPropertyReq) {
@@ -260,10 +295,11 @@ const createCustomerRequest = async (userId, data) => {
         const insertReqQuery = `
             INSERT INTO customer_requests (
                 customer_id, property_id, request_purpose_id, service_id, 
+                service_city_id, service_location,
                 request_description, request_audio_url, 
                 creation_date_time, update_date_time, created_by_user, is_active
             ) VALUES (
-                $1, $2, $3, $4, $5, NULL, NOW(), NOW(), $6, true
+                $1, $2, $3, $4, $5, $6, $7, NULL, NOW(), NOW(), $8, true
             ) RETURNING request_id
         `;
         const reqRes = await client.query(insertReqQuery, [
@@ -271,6 +307,8 @@ const createCustomerRequest = async (userId, data) => {
             data.propertyId || null,
             data.requestPurposeId || null,
             data.serviceId || null,
+            serviceCityId,
+            serviceLocationText,
             description,
             userId
         ]);
@@ -306,6 +344,7 @@ const createCustomerRequest = async (userId, data) => {
             const propertyTypeId = reqs.propertyTypeId && !isNaN(parseInt(reqs.propertyTypeId, 10)) ? parseInt(reqs.propertyTypeId, 10) : null;
             const societyId = reqs.societyId && !isNaN(parseInt(reqs.societyId, 10)) ? parseInt(reqs.societyId, 10) : null;
             const areaId = societyId && reqs.areaId && !isNaN(parseInt(reqs.areaId, 10)) ? parseInt(reqs.areaId, 10) : null;
+            const preferredArea = (reqs.preferredArea || reqs.areaLabel || '').trim() || null;
 
             const minBudget = (reqs.minBudget !== undefined && reqs.minBudget !== null && reqs.minBudget !== '' && !isNaN(parseFloat(reqs.minBudget)))
                 ? parseFloat(reqs.minBudget)
@@ -340,21 +379,21 @@ const createCustomerRequest = async (userId, data) => {
 
             const insertReqsQuery = `
                 INSERT INTO customer_request_property_requirements (
-                    request_id, property_type_id, city_id, society_id, area_id,
+                    request_id, property_type_id, city_id, society_id, area_id, preferred_area,
                     minimum_budget, maximum_budget, budget_currency_id,
                     minimum_size, maximum_size, size_uom_id,
                     minimum_rooms, minimum_bathrooms,
                     creation_date_time, update_date_time, created_by_user, is_active
                 ) VALUES (
-                    $1, $2, $3, $4, $5,
-                    $6, $7, $8,
-                    $9, $10, $11,
-                    $12, $13,
-                    NOW(), NOW(), $14, true
+                    $1, $2, $3, $4, $5, $6,
+                    $7, $8, $9,
+                    $10, $11, $12,
+                    $13, $14,
+                    NOW(), NOW(), $15, true
                 )
             `;
             await client.query(insertReqsQuery, [
-                requestId, propertyTypeId, cityId, societyId, areaId,
+                requestId, propertyTypeId, cityId, societyId, areaId, preferredArea,
                 minBudget, maxBudget, currencyId,
                 minSize, maxSize, sizeUomId,
                 minRooms, minBathrooms,

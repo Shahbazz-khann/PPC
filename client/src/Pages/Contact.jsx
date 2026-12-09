@@ -124,8 +124,8 @@ const Contact = () => {
                 {/* Row 1 — Full Name & Country (Parallel) */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   {/* Full Name */}
-                  <div>
-                    <div className={`flex items-center gap-2.5 border rounded-xl px-4 py-3 transition-all bg-white/40 backdrop-blur-sm ${
+                  <div className="min-w-0">
+                    <div className={`flex items-center gap-2.5 border rounded-xl px-4 py-3 overflow-hidden transition-all bg-white/40 backdrop-blur-sm ${
                       touched.firstName && errors.firstName
                         ? 'border-red-400 bg-red-50/70 focus-within:ring-2 focus-within:ring-red-200'
                         : 'border-white/60 focus-within:border-[#063B29] focus-within:bg-white/60 focus-within:ring-2 focus-within:ring-[#063B29]/15'
@@ -138,7 +138,7 @@ const Contact = () => {
                         onChange={handleChange}
                         onBlur={handleBlur}
                         placeholder="Full Name *"
-                        className="flex-1 text-sm font-medium text-gray-900 bg-transparent outline-none placeholder-gray-600"
+                        className="flex-1 min-w-0 w-full text-sm font-medium text-gray-900 bg-transparent outline-none placeholder-gray-600"
                       />
                     </div>
                     {touched.firstName && errors.firstName && (
@@ -149,8 +149,8 @@ const Contact = () => {
                   </div>
 
                   {/* Country */}
-                  <div>
-                    <div className={`flex items-center gap-2.5 border rounded-xl px-4 py-3 transition-all bg-white/40 backdrop-blur-sm ${
+                  <div className="min-w-0">
+                    <div className={`flex items-center gap-2.5 border rounded-xl px-4 py-3 overflow-hidden transition-all bg-white/40 backdrop-blur-sm ${
                       touched.country && errors.country
                         ? 'border-red-400 bg-red-50/70 focus-within:ring-2 focus-within:ring-red-200'
                         : 'border-white/60 focus-within:border-[#063B29] focus-within:bg-white/60 focus-within:ring-2 focus-within:ring-[#063B29]/15'
@@ -163,7 +163,7 @@ const Contact = () => {
                         onChange={handleChange}
                         onBlur={handleBlur}
                         placeholder="Country *"
-                        className="flex-1 text-sm font-medium text-gray-900 bg-transparent outline-none placeholder-gray-600"
+                        className="flex-1 min-w-0 w-full text-sm font-medium text-gray-900 bg-transparent outline-none placeholder-gray-600"
                       />
                     </div>
                     {touched.country && errors.country && (
@@ -176,7 +176,7 @@ const Contact = () => {
 
                 {/* Row 2 — Email Address (Stacked under Full Name & Country) */}
                 <div>
-                  <div className={`flex items-center gap-2.5 border rounded-xl px-4 py-3 transition-all bg-white/40 backdrop-blur-sm ${
+                  <div className={`flex items-center gap-2.5 border rounded-xl px-4 py-3 overflow-hidden transition-all bg-white/40 backdrop-blur-sm ${
                     touched.email && errors.email
                       ? 'border-red-400 bg-red-50/70 focus-within:ring-2 focus-within:ring-red-200'
                       : 'border-white/60 focus-within:border-[#063B29] focus-within:bg-white/60 focus-within:ring-2 focus-within:ring-[#063B29]/15'
@@ -189,7 +189,7 @@ const Contact = () => {
                       onChange={handleChange}
                       onBlur={handleBlur}
                       placeholder="Email Address *"
-                      className="flex-1 text-sm font-medium text-gray-900 bg-transparent outline-none placeholder-gray-600"
+                      className="flex-1 min-w-0 w-full text-sm font-medium text-gray-900 bg-transparent outline-none placeholder-gray-600"
                     />
                   </div>
                   {touched.email && errors.email && (
@@ -201,7 +201,7 @@ const Contact = () => {
 
                 {/* Row 3 — WhatsApp Number */}
                 <div>
-                  <div className={`flex items-center gap-2.5 border rounded-xl px-4 py-3 transition-all bg-white/40 backdrop-blur-sm ${
+                  <div className={`flex items-center gap-2.5 border rounded-xl px-4 py-3 overflow-hidden transition-all bg-white/40 backdrop-blur-sm ${
                     touched.phone && errors.phone
                       ? 'border-red-400 bg-red-50/70 focus-within:ring-2 focus-within:ring-red-200'
                       : 'border-white/60 focus-within:border-[#063B29] focus-within:bg-white/60 focus-within:ring-2 focus-within:ring-[#063B29]/15'
@@ -214,7 +214,7 @@ const Contact = () => {
                       onChange={handleChange}
                       onBlur={handleBlur}
                       placeholder="WhatsApp Number *"
-                      className="flex-1 text-sm font-medium text-gray-900 bg-transparent outline-none placeholder-gray-600"
+                      className="flex-1 min-w-0 w-full text-sm font-medium text-gray-900 bg-transparent outline-none placeholder-gray-600"
                     />
                   </div>
                   {touched.phone && errors.phone && (
@@ -226,7 +226,7 @@ const Contact = () => {
 
                 {/* Row 4 — Message */}
                 <div>
-                  <div className={`flex gap-2.5 border rounded-xl px-4 py-2.5 transition-all bg-white/40 backdrop-blur-sm ${
+                  <div className={`flex gap-2.5 border rounded-xl px-4 py-2.5 overflow-hidden transition-all bg-white/40 backdrop-blur-sm ${
                     touched.message && errors.message
                       ? 'border-red-400 bg-red-50/70 focus-within:ring-2 focus-within:ring-red-200'
                       : 'border-white/60 focus-within:border-[#063B29] focus-within:bg-white/60 focus-within:ring-2 focus-within:ring-[#063B29]/15'
@@ -239,7 +239,7 @@ const Contact = () => {
                       onChange={handleChange}
                       onBlur={handleBlur}
                       placeholder="Your Message *"
-                      className="flex-1 text-sm font-medium text-gray-900 bg-transparent outline-none placeholder-gray-600 resize-none"
+                      className="flex-1 min-w-0 w-full text-sm font-medium text-gray-900 bg-transparent outline-none placeholder-gray-600 resize-none"
                     />
                   </div>
                   {touched.message && errors.message && (

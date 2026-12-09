@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useState, useEffect, useCallback } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   Building,
@@ -57,7 +57,6 @@ import Dropdown from '../../../Components/common/Dropdown';
 import {
   getAdminProperties,
   getAdminPropertyStats,
-  getAdminPropertyById,
   updateAdminPropertyApproval,
   updateAdminPropertyStatus
 } from '../../../Services/admin.services';
@@ -75,6 +74,7 @@ const formatDate = (isoString) => {
 
 const AdminProperties = () => {
   const { t } = useTranslation(['admin', 'common']);
+  const navigate = useNavigate();
 
   // --- Main State ---
   const [properties, setProperties] = useState(INITIAL_PROPERTIES);
@@ -109,47 +109,6 @@ const AdminProperties = () => {
   const [limit, setLimit] = useState(10);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
-
-  // Selected Property for 360 Inspection Drawer
-  const [selectedProperty, setSelectedProperty] = useState(null);
-  const [drawerLoading, setDrawerLoading] = useState(false);
-  const [activeImageIndex, setActiveImageIndex] = useState(0);
-
-  // Combined media items for drawer (pictures + video walkthrough)
-  const drawerMediaItems = useMemo(() => {
-    if (!selectedProperty) return [];
-    const items = [];
-
-    if (selectedProperty.pictures && selectedProperty.pictures.length > 0) {
-      selectedProperty.pictures.forEach((pic, idx) => {
-        items.push({
-          type: 'image',
-          id: pic.id || `pic-${idx}`,
-          url: pic.url,
-          title: pic.title || (idx === 0 ? 'Main View' : `Photo ${idx + 1}`)
-        });
-      });
-    } else if (selectedProperty.cover_image) {
-      items.push({
-        type: 'image',
-        id: 'cover',
-        url: selectedProperty.cover_image,
-        title: 'Main View'
-      });
-    }
-
-    const vUrl = selectedProperty.video_url || selectedProperty.video?.video_url || selectedProperty.videos?.[0]?.video_url;
-    if (vUrl) {
-      items.push({
-        type: 'video',
-        id: 'prop-video',
-        url: vUrl,
-        title: 'Walkthrough Video'
-      });
-    }
-
-    return items;
-  }, [selectedProperty]);
 
   // Quick Action Modal (Approve / Reject)
   const [decisionModal, setDecisionModal] = useState({
@@ -247,31 +206,11 @@ const AdminProperties = () => {
     fetchProperties();
   }, [fetchProperties]);
 
-  // Handle opening 360 inspection drawer with full details fetch
-  const handleOpen360Drawer = async (prop) => {
-    setSelectedProperty(prop);
-    setActiveImageIndex(0);
-    setDrawerLoading(true);
-
-    try {
-      const res = await getAdminPropertyById(prop.property_id);
-      if (res?.success && res?.data) {
-        setSelectedProperty(prev => ({
-          ...prev,
-          ...res.data,
-          pictures: (res.data.pictures && res.data.pictures.length > 0)
-            ? res.data.pictures
-            : (prev?.pictures || []),
-          video_url: res.data.video_url || prev?.video_url || null,
-          video: res.data.video || prev?.video || null,
-          videos: res.data.videos || prev?.videos || []
-        }));
-      }
-    } catch (err) {
-      console.warn('Detailed property fetch warning:', err);
-    } finally {
-      setDrawerLoading(false);
-    }
+  // Navigate to full Property Details page
+  const handleOpenPropertyPage = (prop) => {
+    navigate(`/admin/properties/${prop.property_id}`, {
+      state: { property: prop }
+    });
   };
 
   const filteredProperties = properties;
@@ -325,17 +264,6 @@ const AdminProperties = () => {
           })
         );
 
-        // Also update selectedProperty drawer if open
-        if (selectedProperty && String(selectedProperty.property_id) === String(propertyId)) {
-          setSelectedProperty((prev) => ({
-            ...prev,
-            approval_stage: targetStage,
-            status: newStatus,
-            approval_remarks: remarks,
-            update_date_time: new Date().toISOString()
-          }));
-        }
-
         showToast(`Property ${decisionModal.property.formatted_id} updated to "${targetStage}".`);
         setDecisionModal({ isOpen: false, property: null, targetStage: 'Approved', remarks: '' });
 
@@ -369,14 +297,6 @@ const AdminProperties = () => {
               : item
           )
         );
-
-        if (selectedProperty && String(selectedProperty.property_id) === String(property.property_id)) {
-          setSelectedProperty((prev) => ({
-            ...prev,
-            status: nextStatus,
-            update_date_time: new Date().toISOString()
-          }));
-        }
 
         showToast(`Property ${property.formatted_id} status changed to ${nextStatus}.`);
         fetchStats();
@@ -743,7 +663,7 @@ const AdminProperties = () => {
                       <tr
                         key={prop.property_id}
                         className="hover:bg-amber-50/20 transition-colors group cursor-pointer"
-                        onClick={() => handleOpen360Drawer(prop)}
+                        onClick={() => handleOpenPropertyPage(prop)}
                       >
                         {/* Property Image & ID */}
                         <td className="py-4 pl-6 pr-3">
@@ -927,12 +847,12 @@ const AdminProperties = () => {
                               </button>
                             )}
 
-                            {/* View 360 Inspection Drawer */}
+                            {/* View Property Details Page */}
                             <button
                               type="button"
-                              onClick={() => handleOpen360Drawer(prop)}
+                              onClick={() => handleOpenPropertyPage(prop)}
                               className="p-1.5 text-gray-500 hover:text-[#1a2b25] hover:bg-gray-100 rounded-lg transition-colors"
-                              title="Inspect 360 Details"
+                              title="View Property Details"
                             >
                               <Eye className="w-4 h-4" />
                             </button>
@@ -957,7 +877,7 @@ const AdminProperties = () => {
                 <div
                   key={prop.property_id}
                   className="bg-white rounded-[24px] overflow-hidden shadow-sm hover:shadow-md border border-gray-100 transition-all flex flex-col group cursor-pointer"
-                  onClick={() => handleOpen360Drawer(prop)}
+                  onClick={() => handleOpenPropertyPage(prop)}
                 >
                   {/* Hero Cover Image & Badges */}
                   <div className="relative h-52 bg-gray-100 overflow-hidden">
@@ -1128,514 +1048,6 @@ const AdminProperties = () => {
           </div>
         )}
       </div>
-
-      {/* ========================================================================= */}
-      {/* 360° PROPERTY INSPECTION SLIDE-OVER DRAWER                                 */}
-      {/* ========================================================================= */}
-      {selectedProperty && (
-        <div className="fixed inset-0 z-50 overflow-hidden bg-black/50 backdrop-blur-sm flex justify-end transition-opacity">
-          <div className="w-full max-w-2xl bg-white h-full shadow-2xl flex flex-col justify-between overflow-y-auto animate-in slide-in-from-right duration-300">
-            {/* Drawer Header */}
-            <div className="p-6 border-b border-gray-100 flex items-center justify-between sticky top-0 bg-white z-10">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-amber-50 flex items-center justify-center text-[#C59B27] border border-amber-200">
-                  <Building className="w-5 h-5" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h2 className="text-xl font-bold text-[#1a2b25]">{selectedProperty.formatted_id}</h2>
-                    <span
-                      className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${selectedProperty.approval_stage === 'Approved'
-                        ? 'bg-emerald-100 text-emerald-800'
-                        : selectedProperty.approval_stage === 'Pending'
-                          ? 'bg-amber-100 text-amber-800'
-                          : selectedProperty.approval_stage === 'Rejected'
-                            ? 'bg-red-100 text-red-800'
-                            : 'bg-blue-100 text-blue-800'
-                        }`}
-                    >
-                      {selectedProperty.approval_stage}
-                    </span>
-                    {selectedProperty.status && (
-                      <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-gray-100 text-gray-700">
-                        {selectedProperty.status}
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs text-gray-500 mt-0.5">
-                    {selectedProperty.property_use ? `${selectedProperty.property_use} • ` : ''}
-                    {selectedProperty.property_type || 'Property'} • {selectedProperty.demand_type || 'Listing'}
-                    {selectedProperty.creation_date_time && (
-                      <span className="ml-2 text-gray-400">
-                        • Added {formatDate(selectedProperty.creation_date_time)}
-                      </span>
-                    )}
-                  </p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setSelectedProperty(null)}
-                className="p-2 text-gray-400 hover:text-gray-600 rounded-xl hover:bg-gray-100 transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Drawer Scrollable Body */}
-            <div className="p-6 space-y-6 flex-1">
-              {/* Photo & Video Showcase Carousel */}
-              <div className="space-y-3">
-                {(() => {
-                  const currentMedia = drawerMediaItems[activeImageIndex] || drawerMediaItems[0];
-                  if (!currentMedia) {
-                    return (
-                      <div className="relative h-64 md:h-72 rounded-2xl overflow-hidden bg-gray-100 border border-gray-200 shadow-inner flex items-center justify-center">
-                        <img
-                          src={PropHouse}
-                          alt="No media"
-                          className="w-full h-full object-cover"
-                        />
-                        <div className="absolute top-3 left-3 bg-black/60 backdrop-blur-md text-white text-xs px-2.5 py-1 rounded-lg">
-                          Main View
-                        </div>
-                      </div>
-                    );
-                  }
-
-                  if (currentMedia.type === 'video') {
-                    return (
-                      <div className="relative h-64 md:h-72 rounded-2xl overflow-hidden bg-black border border-gray-800 shadow-inner flex items-center justify-center group">
-                        <video
-                          key={currentMedia.url}
-                          controls
-                          autoPlay
-                          playsInline
-                          className="w-full h-full object-contain bg-black"
-                          poster={
-                            drawerMediaItems.find(m => m.type === 'image')?.url
-                              ? resolveMediaUrl(drawerMediaItems.find(m => m.type === 'image').url)
-                              : undefined
-                          }
-                        >
-                          <source src={resolveMediaUrl(currentMedia.url)} type="video/mp4" />
-                          Your browser does not support the video tag.
-                        </video>
-                        <div className="absolute top-3 left-3 bg-red-600/95 backdrop-blur-md text-white text-xs font-bold px-2.5 py-1 rounded-lg flex items-center gap-1.5 shadow pointer-events-none">
-                          <Video className="w-3.5 h-3.5 animate-pulse" /> Walkthrough Video
-                        </div>
-                      </div>
-                    );
-                  }
-
-                  return (
-                    <div className="relative h-64 md:h-72 rounded-2xl overflow-hidden bg-gray-100 border border-gray-200 shadow-inner">
-                      <img
-                        src={resolveMediaUrl(currentMedia.url)}
-                        onError={(e) => {
-                          e.currentTarget.onerror = null;
-                          e.currentTarget.src = PropHouse;
-                        }}
-                        alt="Property detail"
-                        className="w-full h-full object-cover transition-all"
-                      />
-                      <div className="absolute top-3 left-3 bg-black/60 backdrop-blur-md text-white text-xs px-2.5 py-1 rounded-lg">
-                        {currentMedia.title || 'Main View'}
-                      </div>
-                    </div>
-                  );
-                })()}
-
-                {/* Thumbnails Strip */}
-                {drawerMediaItems && drawerMediaItems.length > 1 && (
-                  <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-thin">
-                    {drawerMediaItems.map((item, idx) => {
-                      const isActive = (activeImageIndex === idx) || (!drawerMediaItems[activeImageIndex] && idx === 0);
-                      return (
-                        <button
-                          key={item.id || idx}
-                          type="button"
-                          onClick={() => setActiveImageIndex(idx)}
-                          className={`relative w-16 h-12 rounded-xl overflow-hidden flex-shrink-0 border-2 transition-all cursor-pointer ${
-                            isActive
-                              ? 'border-[#C59B27] ring-2 ring-amber-400/30 scale-105'
-                              : 'border-transparent opacity-65 hover:opacity-100'
-                          }`}
-                        >
-                          {item.type === 'video' ? (
-                            <div className="w-full h-full bg-[#0a1f18] flex flex-col items-center justify-center text-white relative">
-                              {drawerMediaItems.find(m => m.type === 'image') && (
-                                <img
-                                  src={resolveMediaUrl(drawerMediaItems.find(m => m.type === 'image').url)}
-                                  alt="Video preview"
-                                  className="w-full h-full object-cover opacity-35"
-                                />
-                              )}
-                              <div className="absolute inset-0 flex items-center justify-center bg-black/40">
-                                <Play className="w-4 h-4 text-white fill-white" />
-                              </div>
-                              <span className="absolute bottom-0.5 text-[8px] font-bold uppercase tracking-wider text-white bg-red-600 px-1 rounded shadow-xs">
-                                Video
-                              </span>
-                            </div>
-                          ) : (
-                            <img
-                              src={item.url ? resolveMediaUrl(item.url) : PropHouse}
-                              onError={(e) => {
-                                e.currentTarget.onerror = null;
-                                e.currentTarget.src = PropHouse;
-                              }}
-                              alt="thumb"
-                              className="w-full h-full object-cover"
-                            />
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-
-              {/* Demand & Valuation Banner */}
-              <div className="bg-[#FAF8F3] p-5 rounded-2xl border border-amber-200/60 flex items-center justify-between">
-                <div>
-                  <span className="text-xs uppercase font-bold text-gray-400 tracking-wider">
-                    Asking Demand ({selectedProperty.demand_type || 'Sale'})
-                  </span>
-                  <div className="text-2xl font-black text-[#1a2b25] mt-0.5">
-                    {formatPrice(selectedProperty.demand_amount, selectedProperty.demand_type)}
-                  </div>
-                  {selectedProperty.discount_amount && Number(selectedProperty.discount_amount) > 0 ? (
-                    <span className="text-xs text-emerald-700 font-medium">
-                      Discount: PKR {Number(selectedProperty.discount_amount).toLocaleString('en-PK')} (Final:{' '}
-                      PKR {Number(selectedProperty.final_amount || selectedProperty.demand_amount).toLocaleString('en-PK')})
-                    </span>
-                  ) : null}
-                </div>
-
-                <div className="text-right">
-                  <span className="text-xs uppercase font-bold text-gray-400 tracking-wider block">Size Unit</span>
-                  <span className="text-lg font-bold text-gray-800">
-                    {selectedProperty.property_size} {selectedProperty.size_uom}
-                  </span>
-                  <span className="text-xs text-gray-500 block">({selectedProperty.marla_size})</span>
-                </div>
-              </div>
-
-              {/* Location & Administrative Hierarchy */}
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-gray-400 flex items-center gap-1.5">
-                    <MapPin className="w-3.5 h-3.5 text-[#C59B27]" /> Location & Administrative Hierarchy
-                  </h4>
-                  {selectedProperty.property_location && (
-                    <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
-                      {selectedProperty.property_location}
-                    </span>
-                  )}
-                </div>
-                <div className="bg-gray-50/70 p-4 rounded-2xl border border-gray-100 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                  <div>
-                    <span className="text-[10px] uppercase font-bold text-gray-400 block mb-0.5">Country</span>
-                    <span className="font-semibold text-gray-800">{selectedProperty.country || 'Pakistan'}</span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] uppercase font-bold text-gray-400 block mb-0.5">Province</span>
-                    <span className="font-semibold text-gray-800">{selectedProperty.province || '-'}</span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] uppercase font-bold text-gray-400 block mb-0.5">Division</span>
-                    <span className="font-semibold text-gray-800">{selectedProperty.division || '-'}</span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] uppercase font-bold text-gray-400 block mb-0.5">District</span>
-                    <span className="font-semibold text-gray-800">{selectedProperty.district || '-'}</span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] uppercase font-bold text-gray-400 block mb-0.5">Tehsil</span>
-                    <span className="font-semibold text-gray-800">{selectedProperty.tehsil || '-'}</span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] uppercase font-bold text-gray-400 block mb-0.5">City</span>
-                    <span className="font-bold text-gray-900">{selectedProperty.city || '-'}</span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] uppercase font-bold text-gray-400 block mb-0.5">Society / Scheme</span>
-                    <span className="font-bold text-gray-900">{selectedProperty.society || '-'}</span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] uppercase font-bold text-gray-400 block mb-0.5">Area / Block</span>
-                    <span className="font-semibold text-gray-800">{selectedProperty.area || '-'}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Sizing & Land Conversions */}
-              <div>
-                <h4 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3 flex items-center gap-1.5">
-                  <Ruler className="w-3.5 h-3.5 text-[#C59B27]" /> Sizing & Land Conversions
-                </h4>
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
-                  <div className="bg-amber-50/40 p-3 rounded-xl border border-amber-200/50">
-                    <span className="text-[10px] font-bold text-gray-400 uppercase block mb-0.5">Marla</span>
-                    <span className="text-sm font-bold text-gray-900">{selectedProperty.property_area_marla || selectedProperty.property_size || '-'}</span>
-                  </div>
-                  <div className="bg-gray-50 p-3 rounded-xl border border-gray-100">
-                    <span className="text-[10px] font-bold text-gray-400 uppercase block mb-0.5">Kanal</span>
-                    <span className="text-sm font-bold text-gray-900">{selectedProperty.property_area_kanal || '-'}</span>
-                  </div>
-                  <div className="bg-gray-50 p-3 rounded-xl border border-gray-100">
-                    <span className="text-[10px] font-bold text-gray-400 uppercase block mb-0.5">Sq Ft</span>
-                    <span className="text-sm font-bold text-gray-900">{selectedProperty.property_area_sqft || '-'}</span>
-                  </div>
-                  <div className="bg-gray-50 p-3 rounded-xl border border-gray-100">
-                    <span className="text-[10px] font-bold text-gray-400 uppercase block mb-0.5">Sq Yard</span>
-                    <span className="text-sm font-bold text-gray-900">{selectedProperty.property_area_sqyard || '-'}</span>
-                  </div>
-                  <div className="bg-gray-50 p-3 rounded-xl border border-gray-100">
-                    <span className="text-[10px] font-bold text-gray-400 uppercase block mb-0.5">Acre</span>
-                    <span className="text-sm font-bold text-gray-900">{selectedProperty.property_area_acre || '-'}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Architectural Layout & Rooms */}
-              <div>
-                <h4 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3 flex items-center gap-1.5">
-                  <Building className="w-3.5 h-3.5 text-[#C59B27]" /> Architectural Specs & Rooms
-                </h4>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <div className="bg-gray-50 p-3 rounded-xl border border-gray-100">
-                    <span className="text-[11px] text-gray-400 font-medium block">Bedrooms</span>
-                    <span className="text-base font-bold text-gray-800">{selectedProperty.rooms ?? '-'}</span>
-                  </div>
-                  <div className="bg-gray-50 p-3 rounded-xl border border-gray-100">
-                    <span className="text-[11px] text-gray-400 font-medium block">Bathrooms</span>
-                    <span className="text-base font-bold text-gray-800">{selectedProperty.bathrooms ?? '-'}</span>
-                  </div>
-                  <div className="bg-gray-50 p-3 rounded-xl border border-gray-100">
-                    <span className="text-[11px] text-gray-400 font-medium block">Floors</span>
-                    <span className="text-base font-bold text-gray-800">{selectedProperty.floors ?? '-'}</span>
-                  </div>
-                  <div className="bg-gray-50 p-3 rounded-xl border border-gray-100">
-                    <span className="text-[11px] text-gray-400 font-medium block">Kitchens</span>
-                    <span className="text-base font-bold text-gray-800">{selectedProperty.kitchens ?? '-'}</span>
-                  </div>
-                  <div className="bg-gray-50 p-3 rounded-xl border border-gray-100">
-                    <span className="text-[11px] text-gray-400 font-medium block">Lounges / Living</span>
-                    <span className="text-base font-bold text-gray-800">{selectedProperty.lounges ?? '-'}</span>
-                  </div>
-                  <div className="bg-gray-50 p-3 rounded-xl border border-gray-100">
-                    <span className="text-[11px] text-gray-400 font-medium block">Drawing Rooms</span>
-                    <span className="text-base font-bold text-gray-800">{selectedProperty.drawing_rooms ?? '-'}</span>
-                  </div>
-                  <div className="bg-gray-50 p-3 rounded-xl border border-gray-100">
-                    <span className="text-[11px] text-gray-400 font-medium block">Covered Area</span>
-                    <span className="text-base font-bold text-gray-800">{selectedProperty.covered_area_sqft ? `${selectedProperty.covered_area_sqft} sqft` : '-'}</span>
-                  </div>
-                  <div className="bg-gray-50 p-3 rounded-xl border border-gray-100">
-                    <span className="text-[11px] text-gray-400 font-medium block">Open Area</span>
-                    <span className="text-base font-bold text-gray-800">{selectedProperty.open_area_sqft ? `${selectedProperty.open_area_sqft} sqft` : '-'}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Dimensions & Road Access */}
-              <div>
-                <h4 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3 flex items-center gap-1.5">
-                  <Compass className="w-3.5 h-3.5 text-[#C59B27]" /> Boundary Dimensions & Road Access
-                </h4>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="bg-gray-50 p-4 rounded-xl border border-gray-100 space-y-2">
-                    <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wider block">Plot Boundaries (Ft)</span>
-                    <div className="grid grid-cols-2 gap-2 text-xs">
-                      <div><span className="text-gray-400">Front:</span> <span className="font-bold text-gray-800">{selectedProperty.property_size_front ? `${selectedProperty.property_size_front} ft` : '-'}</span></div>
-                      <div><span className="text-gray-400">Back:</span> <span className="font-bold text-gray-800">{selectedProperty.property_size_back ? `${selectedProperty.property_size_back} ft` : '-'}</span></div>
-                      <div><span className="text-gray-400">Left:</span> <span className="font-bold text-gray-800">{selectedProperty.property_size_left ? `${selectedProperty.property_size_left} ft` : '-'}</span></div>
-                      <div><span className="text-gray-400">Right:</span> <span className="font-bold text-gray-800">{selectedProperty.property_size_right ? `${selectedProperty.property_size_right} ft` : '-'}</span></div>
-                    </div>
-                  </div>
-                  <div className="bg-gray-50 p-4 rounded-xl border border-gray-100 space-y-2">
-                    <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wider block">Road Access Width (Ft)</span>
-                    <div className="grid grid-cols-2 gap-2 text-xs">
-                      <div><span className="text-gray-400">Front Road:</span> <span className="font-bold text-gray-800">{selectedProperty.road_front_ft ? `${selectedProperty.road_front_ft} ft` : '-'}</span></div>
-                      <div><span className="text-gray-400">Back Road:</span> <span className="font-bold text-gray-800">{selectedProperty.road_back_ft ? `${selectedProperty.road_back_ft} ft` : '-'}</span></div>
-                      <div><span className="text-gray-400">Left Road:</span> <span className="font-bold text-gray-800">{selectedProperty.road_left_ft ? `${selectedProperty.road_left_ft} ft` : '-'}</span></div>
-                      <div><span className="text-gray-400">Right Road:</span> <span className="font-bold text-gray-800">{selectedProperty.road_right_ft ? `${selectedProperty.road_right_ft} ft` : '-'}</span></div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Special Features & Utilities */}
-              <div>
-                <h4 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3 flex items-center gap-1.5">
-                  <Zap className="w-3.5 h-3.5 text-[#C59B27]" /> Utility Features & Infrastructure
-                </h4>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-3">
-                  <div className="bg-gray-50 p-2.5 rounded-xl border border-gray-100 text-xs">
-                    <span className="text-[10px] text-gray-400 block font-medium">Electric Meters</span>
-                    <span className="font-bold text-gray-800">{selectedProperty.electric_meters ?? 'None'}</span>
-                  </div>
-                  <div className="bg-gray-50 p-2.5 rounded-xl border border-gray-100 text-xs">
-                    <span className="text-[10px] text-gray-400 block font-medium">Gas Meters</span>
-                    <span className="font-bold text-gray-800">{selectedProperty.gas_meters ?? 'None'}</span>
-                  </div>
-                  <div className="bg-gray-50 p-2.5 rounded-xl border border-gray-100 text-xs">
-                    <span className="text-[10px] text-gray-400 block font-medium">Swimming Pool</span>
-                    <span className={`font-bold ${selectedProperty.swimming_pool ? 'text-blue-700' : 'text-gray-500'}`}>{selectedProperty.swimming_pool ? 'Yes' : 'No'}</span>
-                  </div>
-                  <div className="bg-gray-50 p-2.5 rounded-xl border border-gray-100 text-xs">
-                    <span className="text-[10px] text-gray-400 block font-medium">Media Room</span>
-                    <span className={`font-bold ${selectedProperty.media_room ? 'text-purple-700' : 'text-gray-500'}`}>{selectedProperty.media_room ? 'Yes' : 'No'}</span>
-                  </div>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {selectedProperty.solar_installed && (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 text-amber-700 text-xs font-semibold border border-amber-100">
-                      <Sun className="w-3.5 h-3.5" />
-                      Solar Power {selectedProperty.solar_capacity ? `(${selectedProperty.solar_capacity} kW)` : 'Installed'}
-                    </span>
-                  )}
-                  {(selectedProperty.amenities || []).map((am, i) => (
-                    <span
-                      key={i}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gray-100 text-gray-700 text-xs font-medium"
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                      {typeof am === 'string' ? am : (am?.name || am?.amenity_description || 'Amenity')}
-                    </span>
-                  ))}
-                  {(!selectedProperty.amenities || selectedProperty.amenities.length === 0) && !selectedProperty.solar_installed && (
-                    <span className="text-xs text-gray-400 italic">No additional amenities listed.</span>
-                  )}
-                </div>
-              </div>
-
-              {/* Description */}
-              <div>
-                <h4 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-2 flex items-center gap-1.5">
-                  <FileText className="w-3.5 h-3.5 text-[#C59B27]" /> Customer Remarks & Description
-                </h4>
-                <p className="text-sm text-gray-700 leading-relaxed bg-gray-50/70 p-4 rounded-xl border border-gray-100 whitespace-pre-wrap">
-                  {selectedProperty.property_description || 'No description provided.'}
-                </p>
-              </div>
-
-              {/* Customer / Ownership Dossier */}
-              <div>
-                <h4 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-2 flex items-center gap-1.5">
-                  <User className="w-3.5 h-3.5 text-[#C59B27]" /> Customer & Ownership Dossier
-                </h4>
-                <div className="bg-white p-4 rounded-2xl border border-gray-200 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="w-11 h-11 rounded-2xl bg-[#1a2b25] text-[#C59B27] flex items-center justify-center font-bold text-sm">
-                      {(selectedProperty.customer_name || 'Customer').charAt(0)}
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-gray-900 text-sm">
-                          {selectedProperty.customer_name || 'Customer'}
-                        </span>
-                        {selectedProperty.customer_id && (
-                          <span className="text-[11px] font-semibold text-gray-500 bg-gray-100 px-2 py-0.5 rounded">
-                            #{selectedProperty.customer_id}
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-3 text-xs text-gray-500 mt-1">
-                        <span className="flex items-center gap-1">
-                          <Phone className="w-3 h-3 text-[#C59B27]" />
-                          {selectedProperty.customer_mobile || '-'}
-                        </span>
-                        <span className="flex items-center gap-1">
-                          <Mail className="w-3 h-3 text-[#C59B27]" />
-                          {selectedProperty.customer_email || '-'}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <Link
-                    to={selectedProperty.customer_id ? `/admin/customers/${selectedProperty.customer_id}` : '#'}
-                    className="p-2 text-gray-400 hover:text-[#C59B27] hover:bg-gray-50 rounded-xl transition-colors"
-                    title="View Customer Profile"
-                  >
-                    <ArrowUpRight className="w-5 h-5" />
-                  </Link>
-                </div>
-              </div>
-
-              {/* Approval Audit Remarks */}
-              {selectedProperty.approval_remarks && (
-                <div className="bg-amber-50/60 p-4 rounded-2xl border border-amber-200/60">
-                  <div className="flex items-center gap-2 text-amber-800 text-xs font-bold uppercase tracking-wider mb-1">
-                    <Clock className="w-3.5 h-3.5" />
-                    Inspection & Audit Log
-                  </div>
-                  <p className="text-xs text-amber-900 leading-relaxed">
-                    {selectedProperty.approval_remarks}
-                  </p>
-                  <span className="text-[10px] text-amber-700/70 block mt-2">
-                    Last Updated: {formatDate(selectedProperty.update_date_time)}
-                  </span>
-                </div>
-              )}
-            </div>
-
-            {/* Drawer Bottom Actions Sticky Bar */}
-            <div className="p-5 border-t border-gray-100 bg-white sticky bottom-0 flex items-center justify-between gap-3">
-              <button
-                type="button"
-                onClick={() =>
-                  setDecisionModal({
-                    isOpen: true,
-                    property: selectedProperty,
-                    targetStage: 'Rejected',
-                    remarks: ''
-                  })
-                }
-                className="px-4 py-2.5 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-bold transition-colors"
-              >
-                Reject Listing
-              </button>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setDecisionModal({
-                      isOpen: true,
-                      property: selectedProperty,
-                      targetStage: 'Under Review',
-                      remarks: ''
-                    })
-                  }
-                  className="px-4 py-2.5 rounded-xl border border-blue-200 text-blue-700 hover:bg-blue-50 text-xs font-bold transition-colors"
-                >
-                  Mark Under Review
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setDecisionModal({
-                      isOpen: true,
-                      property: selectedProperty,
-                      targetStage: 'Approved',
-                      remarks: ''
-                    })
-                  }
-                  className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors shadow-sm flex items-center gap-1.5"
-                >
-                  <CheckCircle2 className="w-4 h-4" />
-                  Approve Property
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* ========================================================================= */}
       {/* QUICK DECISION MODAL (APPROVE / REJECT / UNDER REVIEW)                     */}

@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import Navbar from '../Components/Navbar';
 import Footer from '../Components/Footer';
-import LillaHero from '../assets/tilla.webp';
+import NEWTILLAPIC from '../assets/NEWTILLAPIC.png';
 import PropertyCareImg from '../assets/PropertyCare.webp';
 
 /* ─── Core Values ─────────────────────────────────────────────── */
@@ -81,7 +81,7 @@ const About = () => {
       <section className="relative h-[380px] sm:h-[460px] md:h-[540px] lg:h-[540px] w-full overflow-hidden">
         {/* Natural Background Image without any dark overlay, anchored from the top */}
         <img
-          src={LillaHero}
+          src={NEWTILLAPIC}
           alt="Pakistan Property Care"
           loading="eager"
           fetchPriority="high"
@@ -127,7 +127,7 @@ const About = () => {
             <p className="text-xs uppercase tracking-wider text-emerald-100/80 mt-1 font-semibold">Satisfied Clients</p>
           </div>
           <div>
-            <p className="text-3xl md:text-4xl font-extrabold text-[#C48C33]">8+ Years</p>
+            <p className="text-3xl md:text-4xl font-extrabold text-[#C48C33]">25+ Years</p>
             <p className="text-xs uppercase tracking-wider text-emerald-100/80 mt-1 font-semibold">Proven Track Record</p>
           </div>
           <div>
@@ -314,7 +314,7 @@ const About = () => {
           </div>
 
           <div className="mt-8 pt-6 border-t border-white/10 flex flex-wrap items-center justify-center gap-6 text-xs text-emerald-100/70">
-            <span className="flex items-center gap-1.5"><Mail size={13} className="text-[#C48C33]" /> info@ppc.com.pk</span>
+            <span className="flex items-center gap-1.5"><Mail size={13} className="text-[#C48C33]" /> info@pakistanpropertycare.com</span>
             <span className="flex items-center gap-1.5"><Clock size={13} className="text-[#C48C33]" /> Mon – Sat: 9:00 AM – 6:00 PM</span>
           </div>
         </div>

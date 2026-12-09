@@ -784,6 +784,18 @@ const AdminRequests = () => {
                                 {req.req_society ? `${req.req_society}, ` : ''}{req.req_city || 'Flexible location'}
                               </span>
                             </div>
+                          ) : (req.service_city || req.service_location) ? (
+                            <div className="flex flex-col">
+                              <span className="text-xs font-semibold text-[#1a2b25] inline-flex items-center gap-1">
+                                <MapPin className="w-3 h-3 text-[#B8860B] shrink-0" />
+                                {req.service_city || 'Service Location'}
+                              </span>
+                              {req.service_location && (
+                                <span className="text-[11px] text-gray-500 truncate">
+                                  {req.service_location}
+                                </span>
+                              )}
+                            </div>
                           ) : (
                             <span className="text-xs text-gray-400 italic">No specific asset linked</span>
                           )}
@@ -1202,6 +1214,29 @@ const AdminRequests = () => {
                         <span className="font-bold text-gray-900">
                           {selectedRequest.req_min_rooms ? `${selectedRequest.req_min_rooms} Rooms` : ''} {selectedRequest.req_min_bathrooms ? `${selectedRequest.req_min_bathrooms} Baths` : ''}
                         </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Service Location Details (For Service Requests without linked property) */}
+              {!selectedRequest.formatted_property_id && (selectedRequest.service_city || selectedRequest.service_location) && (
+                <div className="space-y-2">
+                  <label className="text-xs font-bold uppercase tracking-wider text-gray-400 block">
+                    Service Location Details
+                  </label>
+                  <div className="bg-amber-50/40 border border-amber-200/70 rounded-2xl p-4 space-y-2 text-xs">
+                    {selectedRequest.service_city && (
+                      <div className="flex justify-between gap-4">
+                        <span className="text-gray-500 shrink-0">City:</span>
+                        <span className="font-bold text-gray-900 text-right">{selectedRequest.service_city}</span>
+                      </div>
+                    )}
+                    {selectedRequest.service_location && (
+                      <div className="flex justify-between gap-4">
+                        <span className="text-gray-500 shrink-0">Location:</span>
+                        <span className="font-bold text-gray-900 text-right">{selectedRequest.service_location}</span>
                       </div>
                     )}
                   </div>

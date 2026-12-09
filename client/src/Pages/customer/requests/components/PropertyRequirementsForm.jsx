@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { MapPin, Info } from 'lucide-react';
-import { getPropertyFormReference, getCities, getSocieties, getAreas } from '../../../../Services/customer.services';
+import { getPropertyFormReference, getCities, getSocieties } from '../../../../Services/customer.services';
 
-const PropertyRequirementsForm = ({ formData, setFormData, errors, purpose }) => {
+const PropertyRequirementsForm = ({ formData, setFormData, errors, setErrors, purpose }) => {
   const [refData, setRefData] = useState({
     propertyTypes: [],
     uoms: []
@@ -12,8 +12,6 @@ const PropertyRequirementsForm = ({ formData, setFormData, errors, purpose }) =>
   const [isLoadingCities, setIsLoadingCities] = useState(false);
   const [societies, setSocieties] = useState([]);
   const [isLoadingSocieties, setIsLoadingSocieties] = useState(false);
-  const [areas, setAreas] = useState([]);
-  const [isLoadingAreas, setIsLoadingAreas] = useState(false);
 
   // Fetch reference metadata and global cities on mount
   useEffect(() => {
@@ -52,7 +50,6 @@ const PropertyRequirementsForm = ({ formData, setFormData, errors, purpose }) =>
   useEffect(() => {
     if (!reqs.cityId) {
       setSocieties([]);
-      setAreas([]);
       return;
     }
     let isMounted = true;
@@ -73,29 +70,11 @@ const PropertyRequirementsForm = ({ formData, setFormData, errors, purpose }) =>
     return () => { isMounted = false; };
   }, [reqs.cityId]);
 
-  // Fetch areas whenever preferred society changes
-  useEffect(() => {
-    if (!reqs.societyId) {
-      setAreas([]);
-      return;
+  const clearErrorField = (errKey) => {
+    if (setErrors && errKey) {
+      setErrors(prev => (prev[errKey] ? { ...prev, [errKey]: undefined } : prev));
     }
-    let isMounted = true;
-    const fetchAreas = async () => {
-      setIsLoadingAreas(true);
-      try {
-        const res = await getAreas(reqs.societyId);
-        if (isMounted && res?.success && res.data) {
-          setAreas(res.data);
-        }
-      } catch (err) {
-        console.error("Failed to fetch areas for selected society", err);
-      } finally {
-        if (isMounted) setIsLoadingAreas(false);
-      }
-    };
-    fetchAreas();
-    return () => { isMounted = false; };
-  }, [reqs.societyId]);
+  };
 
   // Whenever a field changes, update formData.requirements
   const handleChange = (field, value, labelField = null, labelValue = null) => {
@@ -163,7 +142,7 @@ const PropertyRequirementsForm = ({ formData, setFormData, errors, purpose }) =>
                   const selected = cities.find(c => String(c.city_id) === e.target.value);
                   handleChange('cityId', e.target.value, 'cityLabel', selected ? (selected.city_english || selected.city_name) : "");
                   handleChange('societyId', '', 'societyLabel', '');
-                  handleChange('areaId', '', 'areaLabel', '');
+                  clearErrorField('city');
                 }}
                 className={`w-full p-3 rounded-xl border ${errors.city ? 'border-red-400 focus:border-red-500' : 'border-gray-200 focus:border-[#B8860B]'} outline-none bg-white text-sm`}
               >
@@ -186,7 +165,6 @@ const PropertyRequirementsForm = ({ formData, setFormData, errors, purpose }) =>
                 onChange={(e) => {
                   const selected = societies.find(s => String(s.society_id) === e.target.value);
                   handleChange('societyId', e.target.value, 'societyLabel', selected ? (selected.society_english || selected.society_name) : "");
-                  handleChange('areaId', '', 'areaLabel', '');
                 }}
                 className={`w-full p-3 rounded-xl border border-gray-200 outline-none text-sm transition-colors ${!reqs.cityId ? 'bg-gray-100 text-gray-400 cursor-not-allowed' : 'bg-white focus:border-[#B8860B]'}`}
               >
@@ -202,20 +180,16 @@ const PropertyRequirementsForm = ({ formData, setFormData, errors, purpose }) =>
               <label className="block text-sm font-bold text-gray-800">
                 Preferred Area <span className="text-gray-400 font-normal text-xs ml-1">(Optional)</span>
               </label>
-              <select 
-                disabled={!reqs.societyId}
-                value={reqs.areaId || ""}
+              <input
+                type="text"
+                value={reqs.preferredArea ?? reqs.areaLabel ?? ""}
                 onChange={(e) => {
-                  const selected = areas.find(a => String(a.area_id) === e.target.value);
-                  handleChange('areaId', e.target.value, 'areaLabel', selected ? (selected.area_english || selected.area_name) : "");
+                  handleChange('preferredArea', e.target.value, 'areaLabel', e.target.value);
+                  handleChange('areaId', '');
                 }}
-                className={`w-full p-3 rounded-xl border border-gray-200 outline-none text-sm transition-colors ${!reqs.societyId ? 'bg-gray-100 text-gray-400 cursor-not-allowed' : 'bg-white focus:border-[#B8860B]'}`}
-              >
-                <option value="">{isLoadingAreas ? "Loading areas..." : (!reqs.societyId ? "Select Society first" : "Select Area")}</option>
-                {areas.map(a => (
-                  <option key={a.area_id} value={a.area_id}>{a.area_english || a.area_name}</option>
-                ))}
-              </select>
+                placeholder="e.g. Block A, Street 5, or Near Markaz"
+                className="w-full p-3 rounded-xl border border-gray-200 outline-none bg-white text-sm focus:border-[#B8860B] transition-colors"
+              />
             </div>
           </div>
         </div>
@@ -232,7 +206,10 @@ const PropertyRequirementsForm = ({ formData, setFormData, errors, purpose }) =>
                 type="number"
                 min="0"
                 value={reqs.minBudget || ""}
-                onChange={(e) => handleChange('minBudget', e.target.value)}
+                onChange={(e) => {
+                  handleChange('minBudget', e.target.value);
+                  clearErrorField('budget');
+                }}
                 placeholder="e.g. 5000000"
                 className={`w-full p-3 rounded-xl border ${errors.budget ? 'border-red-400 focus:border-red-500' : 'border-gray-200 focus:border-[#B8860B]'} outline-none bg-white text-sm`}
               />
@@ -243,7 +220,10 @@ const PropertyRequirementsForm = ({ formData, setFormData, errors, purpose }) =>
                 type="number"
                 min="0"
                 value={reqs.maxBudget || ""}
-                onChange={(e) => handleChange('maxBudget', e.target.value)}
+                onChange={(e) => {
+                  handleChange('maxBudget', e.target.value);
+                  clearErrorField('budget');
+                }}
                 placeholder="e.g. 15000000"
                 className={`w-full p-3 rounded-xl border ${errors.budget ? 'border-red-400 focus:border-red-500' : 'border-gray-200 focus:border-[#B8860B]'} outline-none bg-white text-sm`}
               />
@@ -264,7 +244,10 @@ const PropertyRequirementsForm = ({ formData, setFormData, errors, purpose }) =>
                 type="number"
                 min="0"
                 value={reqs.minSize || ""}
-                onChange={(e) => handleChange('minSize', e.target.value)}
+                onChange={(e) => {
+                  handleChange('minSize', e.target.value);
+                  clearErrorField('size');
+                }}
                 placeholder="e.g. 5"
                 className={`w-full p-3 rounded-xl border ${errors.size ? 'border-red-400 focus:border-red-500' : 'border-gray-200 focus:border-[#B8860B]'} outline-none bg-white text-sm`}
               />
@@ -275,7 +258,10 @@ const PropertyRequirementsForm = ({ formData, setFormData, errors, purpose }) =>
                 type="number"
                 min="0"
                 value={reqs.maxSize || ""}
-                onChange={(e) => handleChange('maxSize', e.target.value)}
+                onChange={(e) => {
+                  handleChange('maxSize', e.target.value);
+                  clearErrorField('size');
+                }}
                 placeholder="e.g. 10"
                 className={`w-full p-3 rounded-xl border ${errors.size ? 'border-red-400 focus:border-red-500' : 'border-gray-200 focus:border-[#B8860B]'} outline-none bg-white text-sm`}
               />
@@ -289,6 +275,7 @@ const PropertyRequirementsForm = ({ formData, setFormData, errors, purpose }) =>
                 onChange={(e) => {
                   const selected = refData.uoms.find(u => String(u.uom_id) === e.target.value);
                   handleChange('sizeUomId', e.target.value, 'sizeUomLabel', selected ? selected.uom_english : "");
+                  clearErrorField('sizeUomId');
                 }}
                 className={`w-full p-3 rounded-xl border ${errors.sizeUomId ? 'border-red-400 focus:border-red-500' : 'border-gray-200 focus:border-[#B8860B]'} outline-none bg-white text-sm`}
               >

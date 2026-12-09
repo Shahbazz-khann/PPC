@@ -211,7 +211,7 @@ const getAdminInspections = async ({ search, status, page = 1, limit = 10 } = {}
         pid.inspected_detail_id::text AS id,
         pid.inspected_schedule_id::text AS schedule_id,
         pid.inspected_checklist_id::text AS checklist_id,
-        ics.inspection_checklist_status_id AS status_id,
+        ics.inspection_checklist_status_id::int AS status_id,
         ics.status_description AS status_label,
         ics.status_urdu,
         pid.inspected_checklist_remarks AS remarks
@@ -329,24 +329,24 @@ const getAdminInspectionById = async (inspectionId) => {
     SELECT
       pid.inspected_detail_id::text AS id,
       pid.inspected_checklist_id::text AS checklist_id,
-      ics.inspection_checklist_status_id AS status_id,
+      ics.inspection_checklist_status_id::int AS status_id,
       ics.status_description AS status_label,
       ics.status_urdu,
       pid.inspected_checklist_remarks AS remarks,
-      CASE
+      COALESCE(NULLIF(TRIM(pid.custom_category), ''), CASE
         WHEN pid.inspected_checklist_id = 1 THEN 'Structural & Civil Works'
         WHEN pid.inspected_checklist_id = 2 THEN 'Electrical & Power Systems'
         WHEN pid.inspected_checklist_id = 3 THEN 'Plumbing, Water & Drainage'
         WHEN pid.inspected_checklist_id = 4 THEN 'Roofing, Bitumen & Weathering'
-        ELSE 'Compliance & Utility NOCs'
-      END AS category,
-      CASE
+        ELSE 'General Inspection'
+      END) AS category,
+      COALESCE(NULLIF(TRIM(pid.custom_item_title), ''), CASE
         WHEN pid.inspected_checklist_id = 1 THEN 'Foundation, Beams & Columns'
         WHEN pid.inspected_checklist_id = 2 THEN 'Main DB Box, Circuit Breakers & Earthing'
         WHEN pid.inspected_checklist_id = 3 THEN 'PPR-C Piping & Water Pressure'
         WHEN pid.inspected_checklist_id = 4 THEN 'Rooftop Bitumen & Water Drainage'
-        ELSE 'CDA/RDA Building Plan & Sewerage NOC'
-      END AS item_title
+        ELSE 'Inspection Checklist Item'
+      END) AS item_title
     FROM property_inspected_details pid
     JOIN inspection_checklist_statuses ics ON pid.inspection_checklist_status_id = ics.inspection_checklist_status_id
     WHERE pid.inspected_schedule_id = $1 AND pid.is_active = true
@@ -381,7 +381,7 @@ const updateAdminInspectionFindings = async (inspectionId, { findings, remarks }
 /**
  * Updates an individual checklist item (status and/or remarks).
  */
-const updateAdminInspectionChecklistItem = async (scheduleId, detailId, { status_id, remarks }) => {
+const updateAdminInspectionChecklistItem = async (scheduleId, detailId, { status_id, remarks, item_title, category }) => {
   const updates = [];
   const params = [];
 
@@ -393,6 +393,16 @@ const updateAdminInspectionChecklistItem = async (scheduleId, detailId, { status
   if (remarks !== undefined && remarks !== null) {
     params.push(remarks.trim());
     updates.push(`inspected_checklist_remarks = $${params.length}`);
+  }
+
+  if (item_title !== undefined && item_title !== null && item_title.trim() !== '') {
+    params.push(item_title.trim());
+    updates.push(`custom_item_title = $${params.length}`);
+  }
+
+  if (category !== undefined && category !== null) {
+    params.push(category.trim() || null);
+    updates.push(`custom_category = $${params.length}`);
   }
 
   updates.push(`update_date_time = CURRENT_TIMESTAMP`);
@@ -419,29 +429,55 @@ const updateAdminInspectionChecklistItem = async (scheduleId, detailId, { status
   const { rows } = await pool.query(updateQuery, params);
   if (rows.length === 0) return null;
 
+  // Automatically record actual inspection date/time when issues/partial progress are flagged
+  // or when all checklist items for this schedule have been reviewed (none left as status 4).
+  const parsedStatusId = status_id !== undefined && status_id !== null ? parseInt(status_id, 10) : null;
+  if (parsedStatusId && [1, 2, 3].includes(parsedStatusId)) {
+    const pendingRes = await pool.query(
+      `SELECT COUNT(*)::int AS pending_count
+       FROM property_inspected_details
+       WHERE inspected_schedule_id = $1
+         AND is_active = true
+         AND inspection_checklist_status_id = 4`,
+      [scheduleId]
+    );
+    const pendingCount = pendingRes.rows[0]?.pending_count || 0;
+    if (parsedStatusId === 2 || parsedStatusId === 3 || pendingCount === 0) {
+      await pool.query(
+        `UPDATE property_inspection_schedule
+         SET
+           inspection_actual_date = COALESCE(inspection_actual_date, CURRENT_DATE),
+           inspection_actual_time = COALESCE(inspection_actual_time, CURRENT_TIME),
+           update_date_time = CURRENT_TIMESTAMP
+         WHERE inspection_schedule_id = $1 AND is_active = true`,
+        [scheduleId]
+      );
+    }
+  }
+
   const fetchQuery = `
     SELECT
       pid.inspected_detail_id::text AS id,
       pid.inspected_schedule_id::text AS schedule_id,
       pid.inspected_checklist_id::text AS checklist_id,
-      ics.inspection_checklist_status_id AS status_id,
+      ics.inspection_checklist_status_id::int AS status_id,
       ics.status_description AS status_label,
       ics.status_urdu,
       pid.inspected_checklist_remarks AS remarks,
-      CASE
+      COALESCE(NULLIF(TRIM(pid.custom_category), ''), CASE
         WHEN pid.inspected_checklist_id = 1 THEN 'Structural & Civil Works'
         WHEN pid.inspected_checklist_id = 2 THEN 'Electrical & Power Systems'
         WHEN pid.inspected_checklist_id = 3 THEN 'Plumbing, Water & Drainage'
         WHEN pid.inspected_checklist_id = 4 THEN 'Roofing, Bitumen & Weathering'
-        ELSE 'Compliance & Utility NOCs'
-      END AS category,
-      CASE
+        ELSE 'General Inspection'
+      END) AS category,
+      COALESCE(NULLIF(TRIM(pid.custom_item_title), ''), CASE
         WHEN pid.inspected_checklist_id = 1 THEN 'Foundation, Beams & Columns'
         WHEN pid.inspected_checklist_id = 2 THEN 'Main DB Box, Circuit Breakers & Earthing'
         WHEN pid.inspected_checklist_id = 3 THEN 'PPR-C Piping & Water Pressure'
         WHEN pid.inspected_checklist_id = 4 THEN 'Rooftop Bitumen & Water Drainage'
-        ELSE 'CDA/RDA Building Plan & Sewerage NOC'
-      END AS item_title
+        ELSE 'Inspection Checklist Item'
+      END) AS item_title
     FROM property_inspected_details pid
     JOIN inspection_checklist_statuses ics ON pid.inspection_checklist_status_id = ics.inspection_checklist_status_id
     WHERE pid.inspected_detail_id = $1 AND pid.is_active = true;
@@ -557,13 +593,12 @@ const createAdminInspection = async (payload, adminUserId) => {
 
     const newScheduleId = scheduleRes.rows[0].inspection_schedule_id;
 
-    // Auto-create initial 5 standard engineering checklist items in property_inspected_details
+    // Auto-create initial 4 standard engineering checklist items in property_inspected_details
     const initialChecklist = [
       { id: 1, remarks: 'Inspection queued for foundation, columns, and structural survey.' },
       { id: 2, remarks: 'Inspection queued for main DB box, earthing, and electrical check.' },
       { id: 3, remarks: 'Inspection queued for plumbing, pressure, and leakage testing.' },
       { id: 4, remarks: 'Inspection queued for rooftop waterproofing and weathering audit.' },
-      { id: 5, remarks: 'Inspection queued for utility NOCs and municipal compliance check.' },
     ];
 
     const insertItemQuery = `
@@ -600,12 +635,41 @@ const createAdminInspection = async (payload, adminUserId) => {
   }
 };
 
+/**
+ * Marks a scheduled inspection as completed by recording actual date/time and optional findings/remarks.
+ */
+const completeAdminInspection = async (inspectionId, { actualDate, actualTime, findings, remarks } = {}) => {
+  const query = `
+    UPDATE property_inspection_schedule
+    SET
+      inspection_actual_date = COALESCE($1::date, inspection_actual_date, CURRENT_DATE),
+      inspection_actual_time = COALESCE($2::time, inspection_actual_time, CURRENT_TIME),
+      inspection_findings = COALESCE($3, inspection_findings),
+      inspection_remarks = COALESCE($4, inspection_remarks),
+      update_date_time = CURRENT_TIMESTAMP
+    WHERE inspection_schedule_id = $5 AND is_active = true
+    RETURNING inspection_schedule_id;
+  `;
+
+  const { rows } = await pool.query(query, [
+    actualDate || null,
+    actualTime || null,
+    findings || null,
+    remarks || null,
+    inspectionId,
+  ]);
+
+  if (rows.length === 0) return null;
+  return await getAdminInspectionById(inspectionId);
+};
+
 module.exports = {
   getAdminInspectionStats,
   getAdminInspections,
   getAdminInspectionById,
   updateAdminInspectionFindings,
   updateAdminInspectionChecklistItem,
+  completeAdminInspection,
   getAdminInspectionOptions,
   createAdminInspection,
 };

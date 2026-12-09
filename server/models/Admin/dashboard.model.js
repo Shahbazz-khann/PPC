@@ -130,7 +130,7 @@ const getAdminDashboardActivity = async (limit = 5) => {
       TRIM(CONCAT_WS(' ', ct.title_abb, cu.customer_first_name, cu.customer_last_name)) AS customer_name,
       cu.mobile AS customer_mobile,
       COALESCE(pst.service_english, rp.purpose_description, 'General Request') AS service_type_description,
-      ci.city_english AS city,
+      COALESCE(ci.city_english, ci_srv.city_english) AS city,
       COALESCE(st.request_status_english, 'Pending') AS status,
       cr.creation_date_time
     FROM customer_requests cr
@@ -138,6 +138,7 @@ const getAdminDashboardActivity = async (limit = 5) => {
     LEFT JOIN customer_titles ct ON cu.customer_title_id = ct.customer_title_id
     LEFT JOIN ppc_services pst ON cr.service_id = pst.service_id
     LEFT JOIN property_purposes rp ON cr.request_purpose_id = rp.purpose_id
+    LEFT JOIN cities ci_srv ON cr.service_city_id = ci_srv.city_id
     LEFT JOIN properties p ON cr.property_id = p.property_id
     LEFT JOIN areas a ON p.area_id = a.area_id
     LEFT JOIN societies s ON a.society_id = s.society_id

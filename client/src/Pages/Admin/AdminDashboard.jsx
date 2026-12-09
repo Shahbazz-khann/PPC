@@ -543,21 +543,21 @@ const AdminDashboard = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
 
             {/* Action 1: Pending Properties */}
-            <div className="bg-[#fef9ee] border border-[#fde8c3] rounded-2xl p-4 flex flex-col justify-between">
+            <div className="bg-[#063B29] border border-emerald-700/60 rounded-2xl p-4 flex flex-col justify-between shadow-sm hover:shadow-md hover:bg-[#042d1f] transition-all">
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-amber-800">PROPERTIES</span>
-                  <Building2 className="w-4 h-4 text-amber-600" />
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-200">PROPERTIES</span>
+                  <Building2 className="w-4 h-4 text-emerald-300" />
                 </div>
                 <div className="flex items-baseline gap-2">
-                  <span className="text-3xl font-extrabold text-slate-900">{propertyStats.pending || 0}</span>
-                  <span className="text-xs font-medium text-amber-900/80">Waiting for approval</span>
+                  <span className="text-3xl font-extrabold text-white">{propertyStats.pending || 0}</span>
+                  <span className="text-xs font-medium text-emerald-100/85">Waiting for approval</span>
                 </div>
               </div>
-              <div className="mt-4 pt-3 border-t border-amber-200/50 flex justify-end">
+              <div className="mt-4 pt-3 border-t border-emerald-700/50 flex justify-end">
                 <Link
                   to="/admin/properties"
-                  className="inline-flex items-center gap-1 text-xs font-bold text-slate-800 hover:text-amber-800 transition-colors"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-emerald-100 hover:text-white transition-colors"
                 >
                   <span>View Properties</span>
                   <span>&rarr;</span>
@@ -566,21 +566,21 @@ const AdminDashboard = () => {
             </div>
 
             {/* Action 2: Pending Requests */}
-            <div className="bg-[#fef2f4] border border-[#fcd5dc] rounded-2xl p-4 flex flex-col justify-between">
+            <div className="bg-[#102A56] border border-blue-700/60 rounded-2xl p-4 flex flex-col justify-between shadow-sm hover:shadow-md hover:bg-[#0b1e3f] transition-all">
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-rose-800">REQUESTS</span>
-                  <ClipboardList className="w-4 h-4 text-rose-600" />
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-blue-200">REQUESTS</span>
+                  <ClipboardList className="w-4 h-4 text-blue-300" />
                 </div>
                 <div className="flex items-baseline gap-2">
-                  <span className="text-3xl font-extrabold text-slate-900">{requestStats.pending || 0}</span>
-                  <span className="text-xs font-medium text-rose-900/80">Waiting for review</span>
+                  <span className="text-3xl font-extrabold text-white">{requestStats.pending || 0}</span>
+                  <span className="text-xs font-medium text-blue-100/85">Waiting for review</span>
                 </div>
               </div>
-              <div className="mt-4 pt-3 border-t border-rose-200/50 flex justify-end">
+              <div className="mt-4 pt-3 border-t border-blue-700/50 flex justify-end">
                 <Link
                   to="/admin/requests"
-                  className="inline-flex items-center gap-1 text-xs font-bold text-slate-800 hover:text-rose-800 transition-colors"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-blue-100 hover:text-white transition-colors"
                 >
                   <span>View Requests</span>
                   <span>&rarr;</span>
@@ -589,21 +589,21 @@ const AdminDashboard = () => {
             </div>
 
             {/* Action 3: Overdue Visits */}
-            <div className="bg-[#fff7ed] border border-[#fed7aa] rounded-2xl p-4 flex flex-col justify-between">
+            <div className="bg-[#75470E] border border-amber-600/60 rounded-2xl p-4 flex flex-col justify-between shadow-sm hover:shadow-md hover:bg-[#5f3809] transition-all">
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-orange-800">VISITS</span>
-                  <Eye className="w-4 h-4 text-orange-600" />
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-amber-200">VISITS</span>
+                  <Eye className="w-4 h-4 text-amber-300" />
                 </div>
                 <div className="flex items-baseline gap-2">
-                  <span className="text-3xl font-extrabold text-slate-900">{visitStats.overdue || 0}</span>
-                  <span className="text-xs font-medium text-orange-900/80">Overdue</span>
+                  <span className="text-3xl font-extrabold text-white">{visitStats.overdue || 0}</span>
+                  <span className="text-xs font-medium text-amber-100/90">Overdue</span>
                 </div>
               </div>
-              <div className="mt-4 pt-3 border-t border-orange-200/50 flex justify-end">
+              <div className="mt-4 pt-3 border-t border-amber-600/50 flex justify-end">
                 <Link
                   to="/admin/property-visits"
-                  className="inline-flex items-center gap-1 text-xs font-bold text-slate-800 hover:text-orange-800 transition-colors"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-amber-100 hover:text-white transition-colors"
                 >
                   <span>View Visits</span>
                   <span>&rarr;</span>
@@ -612,21 +612,21 @@ const AdminDashboard = () => {
             </div>
 
             {/* Action 4: Inspection Issues */}
-            <div className="bg-[#eff6ff] border border-[#dbeafe] rounded-2xl p-4 flex flex-col justify-between">
+            <div className="bg-[#5E1B2F] border border-rose-700/60 rounded-2xl p-4 flex flex-col justify-between shadow-sm hover:shadow-md hover:bg-[#491323] transition-all">
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-blue-800">INSPECTIONS</span>
-                  <CheckSquare className="w-4 h-4 text-blue-600" />
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-rose-200">INSPECTIONS</span>
+                  <CheckSquare className="w-4 h-4 text-rose-300" />
                 </div>
                 <div className="flex items-baseline gap-2">
-                  <span className="text-3xl font-extrabold text-slate-900">{inspectionStats.flagged || 0}</span>
-                  <span className="text-xs font-medium text-blue-900/80">Issues found</span>
+                  <span className="text-3xl font-extrabold text-white">{inspectionStats.flagged || 0}</span>
+                  <span className="text-xs font-medium text-rose-100/90">Issues found</span>
                 </div>
               </div>
-              <div className="mt-4 pt-3 border-t border-blue-200/50 flex justify-end">
+              <div className="mt-4 pt-3 border-t border-rose-700/50 flex justify-end">
                 <Link
                   to="/admin/inspection-reports"
-                  className="inline-flex items-center gap-1 text-xs font-bold text-slate-800 hover:text-blue-800 transition-colors"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-rose-100 hover:text-white transition-colors"
                 >
                   <span>View Reports</span>
                   <span>&rarr;</span>
@@ -684,21 +684,21 @@ const AdminDashboard = () => {
 
               {/* Approval Status Grid */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-gray-100 text-center">
-                <div className="p-3 rounded-xl bg-emerald-50/60 border border-emerald-100">
-                  <span className="text-xs font-semibold text-emerald-800 block">Approved</span>
-                  <span className="text-xl font-extrabold text-emerald-900 mt-0.5 block">{propertyStats.approved}</span>
+                <div className="p-3 rounded-xl bg-[#063B29] border border-emerald-700/60 shadow-xs">
+                  <span className="text-xs font-semibold text-emerald-200 block">Approved</span>
+                  <span className="text-xl font-extrabold text-white mt-0.5 block">{propertyStats.approved}</span>
                 </div>
-                <div className="p-3 rounded-xl bg-amber-50/60 border border-amber-100">
-                  <span className="text-xs font-semibold text-amber-800 block">Pending</span>
-                  <span className="text-xl font-extrabold text-amber-900 mt-0.5 block">{propertyStats.pending}</span>
+                <div className="p-3 rounded-xl bg-[#75470E] border border-amber-600/60 shadow-xs">
+                  <span className="text-xs font-semibold text-amber-200 block">Pending</span>
+                  <span className="text-xl font-extrabold text-white mt-0.5 block">{propertyStats.pending}</span>
                 </div>
-                <div className="p-3 rounded-xl bg-blue-50/60 border border-blue-100">
-                  <span className="text-xs font-semibold text-blue-800 block">Under Review</span>
-                  <span className="text-xl font-extrabold text-blue-900 mt-0.5 block">{propertyStats.underReview}</span>
+                <div className="p-3 rounded-xl bg-[#102A56] border border-blue-700/60 shadow-xs">
+                  <span className="text-xs font-semibold text-blue-200 block">Under Review</span>
+                  <span className="text-xl font-extrabold text-white mt-0.5 block">{propertyStats.underReview}</span>
                 </div>
-                <div className="p-3 rounded-xl bg-rose-50/60 border border-rose-100">
-                  <span className="text-xs font-semibold text-rose-800 block">Rejected</span>
-                  <span className="text-xl font-extrabold text-rose-900 mt-0.5 block">{propertyStats.rejected}</span>
+                <div className="p-3 rounded-xl bg-[#5E1B2F] border border-rose-700/60 shadow-xs">
+                  <span className="text-xs font-semibold text-rose-200 block">Rejected</span>
+                  <span className="text-xl font-extrabold text-white mt-0.5 block">{propertyStats.rejected}</span>
                 </div>
               </div>
             </div>
@@ -725,21 +725,21 @@ const AdminDashboard = () => {
 
               {/* Request Status Grid */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-5">
-                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-center">
-                  <span className="text-xs font-semibold text-amber-800 block">Pending</span>
-                  <span className="text-xl font-extrabold text-amber-900 mt-0.5 block">{requestStats.pending}</span>
+                <div className="p-3 rounded-xl bg-[#75470E] border border-amber-600/60 text-center shadow-xs">
+                  <span className="text-xs font-semibold text-amber-200 block">Pending</span>
+                  <span className="text-xl font-extrabold text-white mt-0.5 block">{requestStats.pending}</span>
                 </div>
-                <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-center">
-                  <span className="text-xs font-semibold text-blue-800 block">Under Review</span>
-                  <span className="text-xl font-extrabold text-blue-900 mt-0.5 block">{requestStats.underReview}</span>
+                <div className="p-3 rounded-xl bg-[#102A56] border border-blue-700/60 text-center shadow-xs">
+                  <span className="text-xs font-semibold text-blue-200 block">Under Review</span>
+                  <span className="text-xl font-extrabold text-white mt-0.5 block">{requestStats.underReview}</span>
                 </div>
-                <div className="p-3 rounded-xl bg-purple-50 border border-purple-200 text-center">
-                  <span className="text-xs font-semibold text-purple-800 block">In Progress</span>
-                  <span className="text-xl font-extrabold text-purple-900 mt-0.5 block">{requestStats.inOps}</span>
+                <div className="p-3 rounded-xl bg-[#3D245E] border border-purple-700/60 text-center shadow-xs">
+                  <span className="text-xs font-semibold text-purple-200 block">In Progress</span>
+                  <span className="text-xl font-extrabold text-white mt-0.5 block">{requestStats.inOps}</span>
                 </div>
-                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-center">
-                  <span className="text-xs font-semibold text-emerald-800 block">Completed</span>
-                  <span className="text-xl font-extrabold text-emerald-900 mt-0.5 block">{requestStats.completed}</span>
+                <div className="p-3 rounded-xl bg-[#063B29] border border-emerald-700/60 text-center shadow-xs">
+                  <span className="text-xs font-semibold text-emerald-200 block">Completed</span>
+                  <span className="text-xl font-extrabold text-white mt-0.5 block">{requestStats.completed}</span>
                 </div>
               </div>
 
@@ -833,7 +833,7 @@ const AdminDashboard = () => {
                     return (
                       <Link
                         key={p.property_id}
-                        to="/admin/properties"
+                        to={`/admin/properties/${p.property_id}`}
                         className="py-3 px-3 rounded-xl hover:bg-gray-50 transition-colors flex items-center justify-between gap-4 group"
                       >
                         <div className="flex items-center gap-3.5 min-w-0">
@@ -976,7 +976,7 @@ const AdminDashboard = () => {
                   {recentVisits.map((v) => (
                     <Link
                       key={v.visit_id}
-                      to="/admin/property-visits"
+                      to={`/admin/property-visits/${v.visit_id}`}
                       className="py-3 px-3 rounded-xl hover:bg-gray-50 transition-colors flex items-center justify-between gap-4 group"
                     >
                       <div className="flex items-center gap-3.5 min-w-0">

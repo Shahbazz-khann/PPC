@@ -5,6 +5,7 @@ import { ChevronDown, User, LogOut } from 'lucide-react';
 import { useAuth } from '../../Context/AuthContext';
 
 import { getToken } from '../../Services/AuthSession';
+import { resolveMediaUrl } from '../../Services/Api';
 
 const CustomerAccountMenu = ({ theme = 'light' }) => {
   const { t } = useTranslation(['common']);
@@ -12,6 +13,7 @@ const CustomerAccountMenu = ({ theme = 'light' }) => {
   const navigate = useNavigate();
   
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [imgError, setImgError] = useState(false);
   const dropdownRef = useRef(null);
   
   // Use user data or fallback
@@ -21,6 +23,11 @@ const CustomerAccountMenu = ({ theme = 'light' }) => {
   let email = user?.email || 'user@example.com';
   let roles = user?.roles || [];
   let userType = user?.user_type || user?.user_type_english;
+  const profileImageUrl = user?.profile_image_url || null;
+
+  useEffect(() => {
+    setImgError(false);
+  }, [profileImageUrl]);
 
   const token = getToken();
   if (token) {
@@ -86,8 +93,17 @@ const CustomerAccountMenu = ({ theme = 'light' }) => {
           <p className="text-sm font-bold text-[#1a2b25] leading-tight">{displayName}</p>
           <p className="text-[11px] font-semibold text-[#B8860B]">{roleLabel}</p>
         </div>
-        <div className="w-10 h-10 rounded-full bg-[#a9b0a6] text-[#2c3e34] flex items-center justify-center font-serif font-bold text-sm tracking-wide shadow-sm border border-gray-100/50">
-          {initials}
+        <div className="w-10 h-10 rounded-full bg-[#a9b0a6] text-[#2c3e34] flex items-center justify-center font-serif font-bold text-sm tracking-wide shadow-sm border border-gray-100/50 overflow-hidden">
+          {profileImageUrl && !imgError ? (
+            <img
+              src={resolveMediaUrl(profileImageUrl)}
+              alt={displayName}
+              onError={() => setImgError(true)}
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            initials
+          )}
         </div>
         <ChevronDown 
           size={16} 

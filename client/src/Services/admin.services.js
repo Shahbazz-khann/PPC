@@ -463,6 +463,10 @@ export const updateAdminInspectionChecklistItem = async (inspectionId, detailId,
   return await api.patch(`/admin/inspections/${inspectionId}/checklist/${detailId}`, payload);
 };
 
+export const completeAdminInspection = async (inspectionId, payload = {}) => {
+  return await api.patch(`/admin/inspections/${inspectionId}/complete`, payload);
+};
+
 export const getAdminInspectionOptions = async () => {
   return await api.get('/admin/inspections/options');
 };

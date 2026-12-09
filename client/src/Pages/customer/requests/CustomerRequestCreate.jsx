@@ -5,7 +5,7 @@ import {
   ChevronRight, CheckCircle2, Home, Wrench, FileText, MapPin, AudioLines, UploadCloud, X,
   Sparkles, Droplets, Zap, Paintbrush, Hammer, Wind, Bug, Leaf, PenTool, DollarSign, AlertTriangle
 } from 'lucide-react';
-import { getCustomerProperties, getPropertyPurposes, getPPCServices, createCustomerRequest } from '../../../Services/customer.services';
+import { getCustomerProperties, getPropertyPurposes, getPPCServices, createCustomerRequest, getCities } from '../../../Services/customer.services';
 import { getPublicPropertyById } from '../../../Services/property.service';
 import { resolveMediaUrl } from '../../../Services/Api';
 import PropertyRequirementsForm from './components/PropertyRequirementsForm';
@@ -20,7 +20,7 @@ const CustomerRequestCreate = () => {
   const [searchParams] = useSearchParams();
   const queryPropertyId = searchParams.get('property_id') || sessionStorage.getItem('pending_request_property_id');
 
-  const { t } = useTranslation(['requests', 'common']);
+  const { t, i18n } = useTranslation(['requests', 'common']);
   const [currentStep, setCurrentStep] = useState(1);
   const [isFetching, setIsFetching] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -28,6 +28,7 @@ const CustomerRequestCreate = () => {
   const [purposesList, setPurposesList] = useState([]);
   const [servicesList, setServicesList] = useState([]);
   const [propertiesList, setPropertiesList] = useState([]);
+  const [citiesList, setCitiesList] = useState([]);
   const [targetProperty, setTargetProperty] = useState(null);
 
   const [formData, setFormData] = useState({
@@ -38,6 +39,11 @@ const CustomerRequestCreate = () => {
     description: '',
     audio: null,
     audioName: '',
+    serviceLocation: {
+      cityId: '',
+      cityLabel: '',
+      location: ''
+    },
     requirements: {
       propertyTypeId: '',
       propertyTypeLabel: '',
@@ -47,6 +53,7 @@ const CustomerRequestCreate = () => {
       societyLabel: '',
       areaId: '',
       areaLabel: '',
+      preferredArea: '',
       minBudget: '',
       maxBudget: '',
       minSize: '',
@@ -64,10 +71,11 @@ const CustomerRequestCreate = () => {
     try {
       setIsFetching(true);
       setFetchError(null);
-      const [purposesRes, servicesRes, propertiesRes, targetPropRes] = await Promise.all([
+      const [purposesRes, servicesRes, propertiesRes, citiesRes, targetPropRes] = await Promise.all([
         getPropertyPurposes(),
         getPPCServices(),
         getCustomerProperties(),
+        getCities().catch(() => null),
         queryPropertyId ? getPublicPropertyById(queryPropertyId).catch(() => null) : Promise.resolve(null)
       ]);
 
@@ -75,6 +83,7 @@ const CustomerRequestCreate = () => {
       if (purposesRes?.success) setPurposesList(loadedPurposes);
       if (servicesRes?.success) setServicesList(servicesRes.data || []);
       if (propertiesRes?.success) setPropertiesList(propertiesRes.data || []);
+      if (citiesRes?.success) setCitiesList(citiesRes.data || []);
 
       if (targetPropRes?.success && targetPropRes.data) {
         const prop = targetPropRes.data;
@@ -117,16 +126,53 @@ const CustomerRequestCreate = () => {
     fetchData();
   }, []);
 
+  const selectedService = formData.category === REQUEST_CATEGORIES.SERVICE
+    ? servicesList.find(s => String(s.service_id) === String(formData.serviceId))
+    : null;
+  const selectedServiceName = selectedService
+    ? ((i18n.language === 'ur' && selectedService.service_urdu) ? selectedService.service_urdu : selectedService.service_english)
+    : '';
+
   const getDynamicSteps = () => {
     const steps = [
-      { id: 1, title: t('requests:createCategory'), icon: FileText }
+      {
+        id: 1,
+        key: 'category',
+        title: t('requests:createCategory'),
+        subTitle: formData.category
+          ? (formData.category === REQUEST_CATEGORIES.PROPERTY ? t('requests:propertyRequest') : t('requests:ppcServiceRequest'))
+          : '',
+        icon: FileText
+      }
     ];
 
     if (formData.category) {
-      steps.push({ id: 2, title: formData.category === REQUEST_CATEGORIES.PROPERTY ? t('requests:createPurpose') : t('requests:createService'), icon: Wrench });
-      steps.push({ id: 3, title: t('requests:createProperty'), icon: MapPin });
-      steps.push({ id: 4, title: t('requests:createDetails'), icon: AudioLines });
-      steps.push({ id: 5, title: t('requests:createReview'), icon: CheckCircle2 });
+      const selectedPurposeName = formData.category === REQUEST_CATEGORIES.PROPERTY
+        ? purposesList.find(p => String(p.purpose_id) === String(formData.purposeId))?.purpose_description || ''
+        : '';
+
+      steps.push({
+        id: 2,
+        key: formData.category === REQUEST_CATEGORIES.PROPERTY ? 'purpose' : 'service',
+        title: formData.category === REQUEST_CATEGORIES.PROPERTY ? t('requests:createPurpose') : t('requests:createService'),
+        subTitle: formData.category === REQUEST_CATEGORIES.PROPERTY ? selectedPurposeName : selectedServiceName,
+        icon: Wrench
+      });
+      steps.push({ id: 3, key: 'property', title: t('requests:createProperty'), icon: MapPin });
+
+      let nextId = 4;
+      if (formData.category === REQUEST_CATEGORIES.SERVICE && !formData.propertyId) {
+        steps.push({
+          id: nextId++,
+          key: 'location',
+          title: t('requests:createLocation'),
+          subTitle: formData.serviceLocation?.cityLabel || '',
+          icon: MapPin
+        });
+      }
+
+      steps.push({ id: nextId++, key: 'details', title: t('requests:createDetails'), icon: AudioLines });
+      steps.push({ id: nextId++, key: 'review', title: t('requests:createReview'), icon: CheckCircle2 });
     }
     return steps;
   };
@@ -160,14 +206,15 @@ const CustomerRequestCreate = () => {
     return false;
   };
 
-  const validateStep = (step) => {
+  const validateStep = (stepNumber) => {
     const newErrors = {};
     let isValid = true;
+    const stepKey = steps[stepNumber - 1]?.key;
 
-    if (step === 1) {
+    if (stepKey === 'category') {
       if (!formData.category) { newErrors.category = 'Please select a category'; isValid = false; }
     }
-    else if (step === 2) {
+    else if (stepKey === 'purpose' || stepKey === 'service') {
       if (formData.category === REQUEST_CATEGORIES.PROPERTY && !formData.purposeId) {
         newErrors.purposeId = 'Please select a purpose'; isValid = false;
       }
@@ -178,7 +225,7 @@ const CustomerRequestCreate = () => {
         isValid = false; // Block moving forward for deferred features
       }
     }
-    else if (step === 3) {
+    else if (stepKey === 'property') {
       if (isPurchaseOrLease()) {
         const reqs = formData.requirements || {};
         if (!reqs.cityId) {
@@ -225,7 +272,16 @@ const CustomerRequestCreate = () => {
         }
       }
     }
-    else if (step === 4) {
+    else if (stepKey === 'location') {
+      const loc = formData.serviceLocation || {};
+      if (!loc.cityId) {
+        newErrors.serviceCity = 'Please select a city'; isValid = false;
+      }
+      if (!loc.location || !loc.location.trim()) {
+        newErrors.serviceLocation = 'Please enter the location where you need this service'; isValid = false;
+      }
+    }
+    else if (stepKey === 'details') {
       if (!formData.description || formData.description.trim() === '') {
         newErrors.description = 'Description is required'; isValid = false;
       }
@@ -256,11 +312,16 @@ const CustomerRequestCreate = () => {
       description: '',
       audio: null,
       audioName: '',
+      serviceLocation: {
+        cityId: '',
+        cityLabel: '',
+        location: ''
+      },
       requirements: {
         propertyTypeId: '', propertyTypeLabel: '',
         cityId: '', cityLabel: '',
         societyId: '', societyLabel: '',
-        areaId: '', areaLabel: '',
+        areaId: '', areaLabel: '', preferredArea: '',
         minBudget: '', maxBudget: '',
         minSize: '', maxSize: '', sizeUomId: '',
         minRooms: '', minBathrooms: ''
@@ -288,6 +349,12 @@ const CustomerRequestCreate = () => {
       } else {
         payload.serviceId = formData.serviceId;
         payload.propertyId = formData.propertyId || null;
+        if (!formData.propertyId) {
+          payload.serviceLocation = {
+            cityId: formData.serviceLocation?.cityId || '',
+            location: (formData.serviceLocation?.location || '').trim()
+          };
+        }
       }
 
       const response = await createCustomerRequest(payload);
@@ -330,7 +397,12 @@ const CustomerRequestCreate = () => {
   };
 
   const currentStepConfig = steps[currentStep - 1];
-  const isReviewStep = currentStepConfig?.title === 'Review';
+  const currentStepKey = currentStepConfig?.key;
+  const isReviewStep = currentStepKey === 'review';
+  const selectedServiceMeta = selectedService ? getServiceMetadata(selectedService.service_english) : null;
+  const isServiceStep3 = formData.category === REQUEST_CATEGORIES.SERVICE && currentStepKey === 'property' && Boolean(selectedServiceName);
+  const headerIcon = isServiceStep3 && selectedServiceMeta ? selectedServiceMeta.icon : (currentStepConfig?.icon || FileText);
+  const headerTitle = isServiceStep3 ? selectedServiceName : (currentStepConfig?.title || '');
 
   if (isFetching) {
     return (
@@ -367,15 +439,22 @@ const CustomerRequestCreate = () => {
                 const isCompleted = step.id < currentStep;
 
                 return (
-                  <div key={step.id} className={`flex items-center gap-3 shrink-0 md:shrink transition-opacity ${isActive ? 'opacity-100' : isCompleted ? 'opacity-70' : 'opacity-40'}`}>
-                    <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold border-2 transition-colors ${isActive ? 'bg-[#1a2b25] border-[#1a2b25] text-white' :
+                  <div key={step.id} className={`flex items-center gap-3 shrink-0 md:shrink transition-opacity ${isActive ? 'opacity-100' : isCompleted ? 'opacity-90' : 'opacity-40'}`}>
+                    <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold border-2 shrink-0 transition-colors ${isActive ? 'bg-[#1a2b25] border-[#1a2b25] text-white' :
                       isCompleted ? 'bg-[#eaf1ec] border-[#eaf1ec] text-[#1E5631]' : 'border-gray-300 text-gray-400'
                       }`}>
                       {isCompleted ? <CheckCircle2 size={16} /> : step.id}
                     </div>
-                    <span className={`text-sm font-bold hidden sm:block ${isActive ? 'text-[#1a2b25]' : 'text-gray-500'}`}>
-                      {step.title}
-                    </span>
+                    <div className="hidden sm:flex flex-col min-w-0">
+                      <span className={`text-sm font-bold leading-tight ${isActive ? 'text-[#1a2b25]' : 'text-gray-600'}`}>
+                        {step.title}
+                      </span>
+                      {step.subTitle && (
+                        <span className="text-[11px] font-semibold text-[#B8860B] truncate max-w-[145px] mt-0.5">
+                          {step.subTitle}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 );
               })}
@@ -384,15 +463,33 @@ const CustomerRequestCreate = () => {
 
           {/* Form Content */}
           <div className="flex-1 p-6 sm:p-10 flex flex-col min-h-[500px]">
-            <h3 className="text-2xl font-serif font-bold text-[#1a2b25] mb-8 flex items-center gap-3 border-b border-gray-100 pb-4">
-              {React.createElement(steps[currentStep - 1]?.icon || FileText, { size: 24, className: "text-[#B8860B]" })}
-              {steps[currentStep - 1]?.title || ''}
-            </h3>
+            <div className="mb-8 border-b border-gray-100 pb-4">
+              <h3 className="text-2xl font-serif font-bold text-[#1a2b25] flex items-center gap-3">
+                {React.createElement(headerIcon, { size: 24, className: "text-[#B8860B] shrink-0" })}
+                <span>{headerTitle}</span>
+              </h3>
+              {formData.category === REQUEST_CATEGORIES.SERVICE && selectedServiceName && currentStep >= 3 && (
+                <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs font-semibold text-gray-500">
+                  <span>{t('requests:ppcServiceRequest')}</span>
+                  <ChevronRight size={13} className="text-gray-400 rtl:rotate-180" />
+                  <button
+                    type="button"
+                    onClick={() => setCurrentStep(2)}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#faf7f2] text-[#B8860B] border border-[#e4d7be] hover:bg-[#f4ebd0] transition-colors cursor-pointer"
+                  >
+                    {selectedServiceMeta && React.createElement(selectedServiceMeta.icon, { size: 12 })}
+                    <span>{selectedServiceName}</span>
+                  </button>
+                  <ChevronRight size={13} className="text-gray-400 rtl:rotate-180" />
+                  <span className="text-[#1a2b25]">{currentStepConfig?.title}</span>
+                </div>
+              )}
+            </div>
 
             <div className="flex-1 space-y-6">
 
               {/* STEP 1: CATEGORY */}
-              {currentStep === 1 && (
+              {currentStepKey === 'category' && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 animate-fadeIn">
                   <button
                     onClick={() => handleCategorySelect(REQUEST_CATEGORIES.PROPERTY)}
@@ -425,7 +522,7 @@ const CustomerRequestCreate = () => {
               )}
 
               {/* STEP 2: PURPOSE OR SERVICE */}
-              {currentStep === 2 && (
+              {(currentStepKey === 'purpose' || currentStepKey === 'service') && (
                 <div className="animate-fadeIn">
                   {formData.category === REQUEST_CATEGORIES.PROPERTY ? (
                     <div className="space-y-4">
@@ -516,13 +613,14 @@ const CustomerRequestCreate = () => {
               )}
 
               {/* STEP 3: PROPERTY SELECTION */}
-              {currentStep === 3 && (
+              {currentStepKey === 'property' && (
                 <div className="animate-fadeIn space-y-6">
                   {isPurchaseOrLease() ? (
                     <PropertyRequirementsForm 
                       formData={formData} 
                       setFormData={setFormData} 
                       errors={errors} 
+                      setErrors={setErrors}
                       purpose={purposesList.find(p => p.purpose_id === formData.purposeId)?.purpose_description} 
                     />
                   ) : (
@@ -652,8 +750,72 @@ const CustomerRequestCreate = () => {
                 </div>
               )}
 
-              {/* STEP 4: DETAILS */}
-              {currentStep === 4 && (
+              {/* STEP 4 (Conditional): SERVICE LOCATION WHEN NO PROPERTY LINKED */}
+              {currentStepKey === 'location' && (
+                <div className="animate-fadeIn space-y-6">
+                  <div className="bg-blue-50/50 border border-blue-100 rounded-xl p-4 flex items-start gap-3">
+                    <MapPin className="text-blue-500 shrink-0 mt-0.5" size={18} />
+                    <p className="text-sm font-medium text-blue-800">
+                      Since no registered property is linked, please provide the city and location where you need this service.
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                    {/* 1. City */}
+                    <div className="space-y-2">
+                      <label className="block text-sm font-bold text-gray-800">
+                        City <span className="text-red-500">*</span>
+                      </label>
+                      <select
+                        value={formData.serviceLocation?.cityId || ''}
+                        onChange={(e) => {
+                          const selected = citiesList.find(c => String(c.city_id) === e.target.value);
+                          setFormData(prev => ({
+                            ...prev,
+                            serviceLocation: {
+                              ...prev.serviceLocation,
+                              cityId: e.target.value,
+                              cityLabel: selected ? (selected.city_english || selected.city_name) : ''
+                            }
+                          }));
+                          if (errors.serviceCity) setErrors(prev => ({ ...prev, serviceCity: null }));
+                        }}
+                        className={`w-full p-3.5 rounded-xl border ${errors.serviceCity ? 'border-red-400 focus:border-red-500' : 'border-gray-200 focus:border-[#B8860B]'} outline-none bg-white text-sm font-medium`}
+                      >
+                        <option value="">Select City</option>
+                        {citiesList.map(c => (
+                          <option key={c.city_id} value={c.city_id}>{c.city_english || c.city_name}</option>
+                        ))}
+                      </select>
+                      {errors.serviceCity && <p className="text-xs text-red-500 font-semibold">{errors.serviceCity}</p>}
+                    </div>
+
+                    {/* 2. Location */}
+                    <div className="space-y-2">
+                      <label className="block text-sm font-bold text-gray-800">
+                        Location <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={formData.serviceLocation?.location || ''}
+                        onChange={(e) => {
+                          setFormData(prev => ({
+                            ...prev,
+                            serviceLocation: { ...prev.serviceLocation, location: e.target.value }
+                          }));
+                          if (errors.serviceLocation) setErrors(prev => ({ ...prev, serviceLocation: null }));
+                        }}
+                        placeholder="e.g. House #14, Street 6, Sector G-11/2"
+                        className={`w-full p-3.5 rounded-xl border ${errors.serviceLocation ? 'border-red-400 focus:border-red-500' : 'border-gray-200 focus:border-[#B8860B]'} outline-none bg-white text-sm font-medium`}
+                      />
+                      {errors.serviceLocation && <p className="text-xs text-red-500 font-semibold">{errors.serviceLocation}</p>}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* DETAILS STEP */}
+              {currentStepKey === 'details' && (
                 <div className="animate-fadeIn space-y-8">
                   <div className="space-y-2">
                     <label className="block text-sm font-bold text-gray-800">
@@ -683,8 +845,8 @@ const CustomerRequestCreate = () => {
                 </div>
               )}
 
-              {/* STEP 5: REVIEW */}
-              {currentStep === 5 && (
+              {/* REVIEW STEP */}
+              {currentStepKey === 'review' && (
                 <div className="animate-fadeIn space-y-6">
                   {errors.submit && (
                     <div className="bg-red-50 border border-red-200 text-red-800 text-sm font-bold p-4 rounded-xl flex items-center gap-2">
@@ -716,10 +878,24 @@ const CustomerRequestCreate = () => {
                       </div>
                       
                       {!isPurchaseOrLease() ? (
-                        <div className="md:col-span-2">
-                          <span className="text-gray-400 block mb-1 text-xs font-bold uppercase tracking-wider">{t('requests:linkedProperty')}</span>
-                          <span className="font-semibold text-gray-800">{getSelectedPropertyName()}</span>
-                        </div>
+                        <>
+                          <div className="md:col-span-2">
+                            <span className="text-gray-400 block mb-1 text-xs font-bold uppercase tracking-wider">{t('requests:linkedProperty')}</span>
+                            <span className="font-semibold text-gray-800">{getSelectedPropertyName()}</span>
+                          </div>
+                          {formData.category === REQUEST_CATEGORIES.SERVICE && !formData.propertyId && formData.serviceLocation?.cityId && (
+                            <div className="md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-y-4 gap-x-8 p-4 bg-white rounded-xl border border-gray-100">
+                              <div>
+                                <span className="text-gray-400 block text-xs font-bold uppercase tracking-wider mb-1">City</span>
+                                <span className="font-semibold text-gray-800">{formData.serviceLocation.cityLabel}</span>
+                              </div>
+                              <div>
+                                <span className="text-gray-400 block text-xs font-bold uppercase tracking-wider mb-1">Location</span>
+                                <span className="font-semibold text-gray-800">{formData.serviceLocation.location}</span>
+                              </div>
+                            </div>
+                          )}
+                        </>
                       ) : (
                         <div className="md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-y-4 gap-x-8 mt-2 p-4 bg-gray-50 rounded-xl border border-gray-100">
                           {formData.requirements.propertyTypeLabel && (
@@ -738,10 +914,10 @@ const CustomerRequestCreate = () => {
                               <span className="font-semibold text-gray-800">{formData.requirements.societyLabel}</span>
                             </div>
                           )}
-                          {formData.requirements.areaLabel && (
+                          {(formData.requirements.preferredArea || formData.requirements.areaLabel) && (
                             <div>
                               <span className="text-gray-400 block text-xs font-bold uppercase tracking-wider mb-1">Area</span>
-                              <span className="font-semibold text-gray-800">{formData.requirements.areaLabel}</span>
+                              <span className="font-semibold text-gray-800">{formData.requirements.preferredArea || formData.requirements.areaLabel}</span>
                             </div>
                           )}
                           {(formData.requirements.minBudget || formData.requirements.maxBudget) && (

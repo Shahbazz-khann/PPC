@@ -72,6 +72,9 @@ const CustomerRequestsList = () => {
         const parts = [req.propertyType, req.societyName, req.cityName].filter(Boolean);
         return parts.length > 0 ? parts.join(' - ') : t('requests:noLinkedProperty');
       }
+      if (req.serviceCity || req.serviceLocation) {
+        return [req.serviceLocation, req.serviceCity].filter(Boolean).join(', ');
+      }
       return t('requests:noLinkedProperty');
     }
     if (req.propertyType && req.societyName) {

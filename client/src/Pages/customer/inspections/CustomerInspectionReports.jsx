@@ -6,9 +6,12 @@ import { useTranslation } from 'react-i18next';
 
 const InspectionCard = ({ report }) => {
   const { t } = useTranslation(['inspectionReports']);
+  const isCompleted = Boolean(report.inspectionDate) && report.status !== 'Scheduled';
   const propertyTitle = [report.propertyType, report.societyName].filter(Boolean).join(' in ') || t('inspectionReports:unknownProperty');
   const propertyLocation = [report.societyName, report.cityName].filter(Boolean).join(', ') || t('inspectionReports:noLocation');
   const imageSrc = report.imageUrl ? resolveMediaUrl(report.imageUrl) : '/placeholder-image.jpg';
+  const displayDate = isCompleted ? report.inspectionDate : report.scheduledDate;
+  const displayTime = isCompleted ? report.inspectionTime : report.scheduledTime;
 
   return (
     <div className="bg-white rounded-[24px] shadow-sm border border-gray-100 overflow-hidden flex flex-col md:flex-row hover:shadow-md transition-shadow min-h-[180px]">
@@ -23,9 +26,15 @@ const InspectionCard = ({ report }) => {
         />
 
         <div className="absolute top-4 left-4 rtl:left-auto rtl:right-4 flex flex-col gap-2">
-          <span className="px-3 py-1.5 bg-[#1E5631]/95 backdrop-blur-sm text-white text-[11px] font-bold uppercase tracking-wider rounded-lg shadow-sm flex items-center gap-1.5 w-max">
-            <ShieldCheck size={14} /> {t('inspectionReports:inspected')}
-          </span>
+          {isCompleted ? (
+            <span className="px-3 py-1.5 bg-[#1E5631]/95 backdrop-blur-sm text-white text-[11px] font-bold uppercase tracking-wider rounded-lg shadow-sm flex items-center gap-1.5 w-max">
+              <ShieldCheck size={14} /> {t('inspectionReports:inspected')}
+            </span>
+          ) : (
+            <span className="px-3 py-1.5 bg-[#FFF4E5]/95 backdrop-blur-sm text-[#B8860B] border border-[#B8860B]/30 text-[11px] font-bold uppercase tracking-wider rounded-lg shadow-sm flex items-center gap-1.5 w-max">
+              <Clock size={14} /> {t('inspectionReports:scheduled')}
+            </span>
+          )}
           <span className="px-3 py-1 bg-white/95 backdrop-blur-sm text-[#1a2b25] text-[11px] font-bold uppercase tracking-wider rounded-lg shadow-sm inline-block w-max">
             {report.inspectionId}
           </span>
@@ -64,26 +73,34 @@ const InspectionCard = ({ report }) => {
 
           <div className="flex flex-wrap gap-x-12 gap-y-6">
             <div>
-              <span className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">{t('inspectionReports:inspectionDate')}</span>
+              <span className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">
+                {isCompleted ? t('inspectionReports:inspectionDate') : t('inspectionReports:scheduledDate')}
+              </span>
               <span className="text-sm font-bold text-gray-800 flex items-center gap-2">
-                <Calendar size={14} className="text-[#B8860B]" /> {report.inspectionDate || 'N/A'}
+                <Calendar size={14} className="text-[#B8860B]" /> {displayDate || 'N/A'}
               </span>
             </div>
             <div>
-              <span className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">{t('inspectionReports:inspectionTime')}</span>
+              <span className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">
+                {isCompleted ? t('inspectionReports:inspectionTime') : t('inspectionReports:scheduledTime')}
+              </span>
               <span className="text-sm font-bold text-gray-800 flex items-center gap-2">
-                <Clock size={14} className="text-[#B8860B]" /> {report.inspectionTime || 'N/A'}
+                <Clock size={14} className="text-[#B8860B]" /> {displayTime || 'N/A'}
               </span>
             </div>
 
             <div>
-              <span className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">{t('inspectionReports:inspectedBy')}</span>
+              <span className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">
+                {isCompleted ? t('inspectionReports:inspectedBy') : t('inspectionReports:assignedInspector')}
+              </span>
               <span className="text-sm font-bold text-[#1a2b25] flex items-center gap-2">
                 <User size={14} className="text-[#1E5631]" /> 
                 {report.inspectedBy ? (
                   <>
                     {report.inspectedBy.name}
-                    <span className="text-xs text-gray-500 font-medium ml-1 rtl:mr-1 rtl:ml-0">({report.inspectedBy.designation})</span>
+                    {report.inspectedBy.designation && (
+                      <span className="text-xs text-gray-500 font-medium ml-1 rtl:mr-1 rtl:ml-0">({report.inspectedBy.designation})</span>
+                    )}
                   </>
                 ) : (
                   <span className="text-gray-500 font-normal">{t('inspectionReports:inspectorInfoUnavailable')}</span>
@@ -149,7 +166,7 @@ const CustomerInspectionReports = () => {
 
   // Get latest inspection date safely
   const sortedDates = [...reports]
-    .map(r => r.inspectionDate)
+    .map(r => r.inspectionDate || r.scheduledDate)
     .filter(Boolean)
     .sort((a, b) => new Date(b) - new Date(a));
   const lastInspectionDate = sortedDates.length > 0 ? sortedDates[0] : 'N/A';
@@ -160,24 +177,25 @@ const CustomerInspectionReports = () => {
       // Latest inspection per unique property
       const latestPerProperty = {};
       reports.forEach(r => {
-        if (!latestPerProperty[r.propertyId]) {
+        const existing = latestPerProperty[r.propertyId];
+        if (!existing) {
           latestPerProperty[r.propertyId] = r;
         } else {
-          const currentLatest = new Date(`${latestPerProperty[r.propertyId].inspectionDate}T${latestPerProperty[r.propertyId].inspectionTime || '00:00:00'}`);
-          const thisDate = new Date(`${r.inspectionDate}T${r.inspectionTime || '00:00:00'}`);
-          if (thisDate > currentLatest) {
+          const currentTime = new Date(existing.inspectionDate || existing.scheduledDate || 0).getTime();
+          const thisTime = new Date(r.inspectionDate || r.scheduledDate || 0).getTime();
+          if (thisTime > currentTime) {
             latestPerProperty[r.propertyId] = r;
-          } else if (thisDate.getTime() === currentLatest.getTime() && parseInt(r.inspectionId) > parseInt(latestPerProperty[r.propertyId].inspectionId)) {
-             latestPerProperty[r.propertyId] = r;
+          } else if (thisTime === currentTime && parseInt(r.inspectionId, 10) > parseInt(existing.inspectionId, 10)) {
+            latestPerProperty[r.propertyId] = r;
           }
         }
       });
-      return Object.values(latestPerProperty).sort((a, b) => new Date(b.inspectionDate || 0) - new Date(a.inspectionDate || 0));
+      return Object.values(latestPerProperty).sort((a, b) => new Date(b.inspectionDate || b.scheduledDate || 0) - new Date(a.inspectionDate || a.scheduledDate || 0));
     }
 
     if (activeSummaryFilter === 'latest') {
       // All inspections on the last inspection date
-      return reports.filter(r => r.inspectionDate === lastInspectionDate);
+      return reports.filter(r => (r.inspectionDate || r.scheduledDate) === lastInspectionDate);
     }
 
     // Default: 'all'

@@ -396,6 +396,32 @@ const createAdminVisit = async (payload, adminUserId) => {
       requestId,
     } = payload;
 
+    // Verify property, customer, and optional employee exist and are active
+    const [propCheck, custCheck] = await Promise.all([
+      client.query('SELECT property_id FROM properties WHERE property_id = $1 AND is_active = true', [propertyId]),
+      client.query('SELECT customer_id FROM customers WHERE customer_id = $1 AND is_active = true', [customerId]),
+    ]);
+    if (propCheck.rows.length === 0) {
+      const err = new Error('Selected property not found or inactive.');
+      err.statusCode = 400;
+      throw err;
+    }
+    if (custCheck.rows.length === 0) {
+      const err = new Error('Selected visitor customer not found or inactive.');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const empId = employeeId ? parseInt(employeeId, 10) : null;
+    if (empId) {
+      const empCheck = await client.query('SELECT employee_id FROM employees WHERE employee_id = $1 AND is_active = true', [empId]);
+      if (empCheck.rows.length === 0) {
+        const err = new Error('Selected field officer not found or inactive.');
+        err.statusCode = 400;
+        throw err;
+      }
+    }
+
     let targetRequestId = requestId ? parseInt(requestId, 10) : null;
 
     if (!targetRequestId) {
@@ -412,22 +438,103 @@ const createAdminVisit = async (payload, adminUserId) => {
       if (existingReq.rows.length > 0) {
         targetRequestId = existingReq.rows[0].request_id;
       } else {
+        // Resolve a valid request_purpose_id (matching property demand when available) to satisfy chk_customer_requests_request_target
+        const demandRes = await client.query(`
+          SELECT dt.demand_type_english
+          FROM property_demand pd
+          JOIN property_demand_types dt ON pd.demand_type_id = dt.demand_type_id
+          WHERE pd.property_id = $1 AND pd.is_active = true
+          ORDER BY pd.demand_id DESC
+          LIMIT 1;
+        `, [propertyId]);
+
+        const demandType = (demandRes.rows[0]?.demand_type_english || '').toLowerCase();
+        const preferredPurposes = demandType.includes('rent') || demandType.includes('lease')
+          ? ['Lease', 'Rent', 'Purchase', 'Sale']
+          : ['Purchase', 'Sale', 'Lease', 'Rent'];
+
+        const purposesRes = await client.query(
+          'SELECT purpose_id, purpose_description FROM property_purposes WHERE is_active = true ORDER BY purpose_id ASC;'
+        );
+        let matchedPurposeId = null;
+        for (const pref of preferredPurposes) {
+          const found = purposesRes.rows.find(
+            (p) => (p.purpose_description || '').toLowerCase() === pref.toLowerCase()
+          );
+          if (found) {
+            matchedPurposeId = found.purpose_id;
+            break;
+          }
+        }
+        if (!matchedPurposeId && purposesRes.rows.length > 0) {
+          matchedPurposeId = purposesRes.rows[0].purpose_id;
+        }
+
+        let fallbackServiceId = null;
+        if (!matchedPurposeId) {
+          const srvRes = await client.query(
+            'SELECT service_id FROM ppc_services WHERE is_active = true ORDER BY service_id ASC LIMIT 1;'
+          );
+          if (srvRes.rows.length > 0) {
+            fallbackServiceId = srvRes.rows[0].service_id;
+          } else {
+            throw new Error('Cannot auto-create coordination request: no active property purpose or service found.');
+          }
+        }
+
         // Auto-create customer request for coordination
         const createReqQuery = `
           INSERT INTO customer_requests (
             customer_id,
             property_id,
+            request_purpose_id,
+            service_id,
             request_description,
+            creation_date_time,
+            update_date_time,
             created_by_user,
             is_active
-          ) VALUES ($1, $2, $3, $4, true)
+          ) VALUES ($1, $2, $3, $4, $5, NOW(), NOW(), $6, true)
           RETURNING request_id;
         `;
         const desc = notes && notes.trim() !== '' 
           ? `Visit coordination: ${notes.trim()}` 
           : 'Property visit appointment scheduled by admin';
-        const newReq = await client.query(createReqQuery, [customerId, propertyId, desc, adminUserId || null]);
+        const newReq = await client.query(createReqQuery, [
+          customerId,
+          propertyId,
+          matchedPurposeId,
+          matchedPurposeId ? null : fallbackServiceId,
+          desc,
+          adminUserId || null,
+        ]);
         targetRequestId = newReq.rows[0].request_id;
+
+        // Record initial active status history entry for the auto-created request
+        const targetStatusName = empId ? 'Assigned' : 'Pending';
+        const statusRes = await client.query(
+          `SELECT request_status_type_id
+           FROM customer_request_status_types
+           WHERE is_active = true
+             AND LOWER(request_status_english) IN ($1, 'pending')
+           ORDER BY CASE WHEN LOWER(request_status_english) = $1 THEN 0 ELSE 1 END
+           LIMIT 1;`,
+          [targetStatusName.toLowerCase()]
+        );
+        if (statusRes.rows.length > 0) {
+          await client.query(
+            `INSERT INTO customer_request_status_history (
+              request_id, request_status_type_id, effective_date, status_remarks,
+              creation_date_time, update_date_time, created_by_user, is_active
+            ) VALUES ($1, $2, CURRENT_DATE, $3, NOW(), NOW(), $4, true);`,
+            [
+              targetRequestId,
+              statusRes.rows[0].request_status_type_id,
+              'Auto-created when admin scheduled property visit',
+              adminUserId || null,
+            ]
+          );
+        }
       }
     }
 
@@ -446,7 +553,6 @@ const createAdminVisit = async (payload, adminUserId) => {
       RETURNING visit_id;
     `;
 
-    const empId = employeeId ? parseInt(employeeId, 10) : null;
     const insertRes = await client.query(insertVisitQuery, [
       propertyId,
       customerId,

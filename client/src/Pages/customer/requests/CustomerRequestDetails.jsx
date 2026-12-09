@@ -152,7 +152,9 @@ const CustomerRequestDetails = () => {
 
   const propertyDisplay = request.propertyId 
     ? `${request.propertyType || 'Property'} in ${request.societyName || 'Unknown Location'}`
-    : t('requests:noLinkedProperty');
+    : (request.serviceCity || request.serviceLocation)
+      ? [request.serviceLocation, request.serviceCity].filter(Boolean).join(', ')
+      : t('requests:noLinkedProperty');
 
   const canWithdraw = request.status === 'Pending' || request.status === 'Under Review';
 
@@ -452,6 +454,28 @@ const CustomerRequestDetails = () => {
                       >
                         {t('requests:viewPropertyProfile')} <ChevronRight size={16} className="rtl:rotate-180" />
                       </Link>
+                    </div>
+                  </div>
+                </div>
+              ) : (!isPropertyReq && (request.serviceCity || request.serviceLocation)) ? (
+                <div className="p-6 flex-1 flex flex-col justify-between">
+                  <div className="space-y-4">
+                    <div className="bg-amber-50/60 border border-amber-200/50 rounded-xl p-3 text-xs text-amber-900 font-medium">
+                      Service location details submitted to PPC Management.
+                    </div>
+                    <div className="grid grid-cols-1 gap-y-3 text-sm">
+                      {request.serviceCity && (
+                        <div>
+                          <span className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-0.5">City</span>
+                          <span className="font-bold text-gray-800">{request.serviceCity}</span>
+                        </div>
+                      )}
+                      {request.serviceLocation && (
+                        <div>
+                          <span className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-0.5">Location</span>
+                          <span className="font-semibold text-gray-700">{request.serviceLocation}</span>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>

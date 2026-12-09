@@ -26,7 +26,7 @@ import { Link } from 'react-router-dom';
 import { getCustomerProfile, getIdentityTypes, getCountries, getCustomerTitles, getGenders, updateCustomerProfile, uploadProfileImage, resolveMediaUrl, changeCustomerPassword } from '../../Services/customer.services';
 
 const CustomerProfile = () => {
-  const { user, refreshUser } = useAuth();
+  const { user, updateAuthUser, refreshUser } = useAuth();
 
   const [referenceData, setReferenceData] = useState({
     titles: [],
@@ -162,6 +162,9 @@ const CustomerProfile = () => {
 
   // Calculate completion
   useEffect(() => {
+    const isProfileNotDisclosed =
+      profileData.identityType?.trim().toLowerCase() === 'not to disclose';
+
     const requiredFields = [
       'customerTitle',
       'firstName',
@@ -174,6 +177,7 @@ const CustomerProfile = () => {
     ];
 
     const filledFields = requiredFields.filter(field => {
+      if (field === 'identityNumber' && isProfileNotDisclosed) return true;
       const val = profileData[field];
       return val !== null && val !== undefined && String(val).trim() !== '';
     });
@@ -181,6 +185,19 @@ const CustomerProfile = () => {
     const percentage = Math.round((filledFields.length / requiredFields.length) * 100);
     setCompletionPercentage(percentage);
   }, [profileData]);
+
+  const isIdentityTypeNotToDisclose = (typeId) => {
+    if (!typeId) return false;
+    const matchedType = referenceData.identityTypes.find(
+      (t) => String(t.identity_type_id) === String(typeId)
+    );
+    if (matchedType?.identity_description) {
+      return matchedType.identity_description.trim().toLowerCase() === 'not to disclose';
+    }
+    return String(typeId) === '5';
+  };
+
+  const isNotToDisclose = isIdentityTypeNotToDisclose(editForm.identityTypeId);
 
   const validateField = (name, value) => {
     let error = '';
@@ -213,6 +230,7 @@ const CustomerProfile = () => {
         if (!valStr) error = 'Please select an identity type.';
         break;
       case 'identityNumber':
+        if (isNotToDisclose) break;
         if (!valStr) break;
         if (!/^\d+$/.test(valStr)) error = 'Identity number must contain only numbers.';
         else if (valStr.length < 4 || valStr.length > 30) error = 'Must be 4-30 characters.';
@@ -236,6 +254,23 @@ const CustomerProfile = () => {
     // Prevent typing alphabets in identityNumber and mobile
     if (name === 'identityNumber' || name === 'mobile') {
       value = value.replace(/[a-zA-Z]/g, '');
+    }
+
+    if (name === 'identityTypeId') {
+      const isNotDisclosed = isIdentityTypeNotToDisclose(value);
+
+      setEditForm(prev => ({
+        ...prev,
+        identityTypeId: value,
+        ...(isNotDisclosed ? { identityNumber: '' } : {})
+      }));
+
+      setErrors(prev => ({
+        ...prev,
+        identityTypeId: '',
+        ...(isNotDisclosed ? { identityNumber: '' } : {})
+      }));
+      return;
     }
 
     setEditForm(prev => ({ ...prev, [name]: value }));
@@ -370,15 +405,16 @@ const CustomerProfile = () => {
         last_name: trimmedForm.lastName,
         gender_id: trimmedForm.genderId,
         identity_type_id: trimmedForm.identityTypeId,
-        identity_number: trimmedForm.identityNumber,
+        identity_number: isNotToDisclose ? null : trimmedForm.identityNumber,
         country_id: trimmedForm.countryId,
         mobile: trimmedForm.mobile
       };
 
       const res = await updateCustomerProfile(payload);
+      const isOk = Boolean(res?.success || res?.data?.success);
+      const data = res?.success ? res.data : res?.data?.data;
 
-      if (res?.data?.success) {
-        const data = res.data.data;
+      if (isOk && data) {
         const formattedDate = data.date_of_registration
           ? new Date(data.date_of_registration).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
           : '';
@@ -408,7 +444,17 @@ const CustomerProfile = () => {
         setEditForm(mappedData);
         setIsEditing(false);
         triggerToast('Profile updated successfully!', 'success');
-        if (refreshUser) refreshUser();
+        if (updateAuthUser) {
+          updateAuthUser({
+            user_first_name: mappedData.firstName,
+            user_middle_name: mappedData.middleName || null,
+            user_last_name: mappedData.lastName,
+            mobile: mappedData.mobile,
+            country: mappedData.country,
+            profile_image_url: mappedData.profile_image_url,
+          });
+        }
+        if (refreshUser) await refreshUser();
       }
     } catch (err) {
       const msg = err.response?.data?.message || err.message || 'Failed to update profile.';
@@ -455,27 +501,23 @@ const CustomerProfile = () => {
       formData.append('profileImage', file);
 
       const res = await uploadProfileImage(formData);
-      if (res?.data?.success) {
-        // Build the correct URL. If the backend returns a relative path like /uploads/...
-        // We might need to prefix it with the API base URL depending on how the frontend is configured, 
-        // but since the original code just uses src={profileData.profile_image_url}, we'll stick to that.
-        // Many projects resolve static files relative to the current host or use a proxy. 
-        // To be safe, if we have an API base, we could prepend it, but let's just use what's returned.
-        const newUrl = res.data.data.profile_image_url;
+      const isOk = Boolean(res?.success || res?.data?.success);
+      const newUrl = res?.success
+        ? res?.data?.profile_image_url
+        : res?.data?.data?.profile_image_url;
 
-        // Actually, if it's served from the backend (port 5000), we probably need to prefix it 
-        // with the backend URL if the frontend is on port 5173 without a proxy for /uploads. 
-        // Wait, the API URL in api.js usually handles this, or the proxy does.
-        // We will just use the returned path. If the image doesn't load, the user can fix the URL prefix later.
-        // Often, people use import.meta.env.VITE_API_URL or similar.
-
-        // Update local state directly to show new image immediately
+      if (isOk && newUrl) {
+        // Update local state and navbar auth state immediately without page reload
         setProfileData(prev => ({ ...prev, profile_image_url: newUrl }));
         setEditForm(prev => ({ ...prev, profile_image_url: newUrl }));
 
+        if (updateAuthUser) {
+          updateAuthUser({ profile_image_url: newUrl });
+        }
+
         setImageUploadSuccess('Profile picture uploaded successfully.');
         triggerToast('Profile picture uploaded successfully!', 'success');
-        if (refreshUser) refreshUser();
+        if (refreshUser) await refreshUser();
         setTimeout(() => setImageUploadSuccess(''), 3000);
       }
     } catch (err) {
@@ -768,11 +810,34 @@ const CustomerProfile = () => {
                 <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider">Identity Number</label>
                 {isEditing ? (
                   <>
-                    <input type="text" name="identityNumber" value={editForm.identityNumber} onChange={handleEditChange} onBlur={handleBlur} className={`w-full px-4 py-2.5 rounded-xl border ${errors.identityNumber ? 'border-red-400 focus:ring-red-400' : 'border-gray-200 focus:border-[#B8860B] focus:ring-[#B8860B]'} outline-none transition-all text-sm font-semibold text-gray-800 bg-white focus:ring-1`} />
-                    {errors.identityNumber && <p className="text-red-500 text-xs mt-1.5 font-medium">{errors.identityNumber}</p>}
+                    <input
+                      type="text"
+                      name="identityNumber"
+                      value={isNotToDisclose ? '' : editForm.identityNumber}
+                      onChange={handleEditChange}
+                      onBlur={handleBlur}
+                      disabled={isNotToDisclose}
+                      placeholder={isNotToDisclose ? 'Not disclosed' : 'Enter identity number'}
+                      className={`w-full px-4 py-2.5 rounded-xl border outline-none transition-all text-sm font-semibold ${
+                        isNotToDisclose
+                          ? 'border-gray-200 bg-gray-100 text-gray-400 cursor-not-allowed'
+                          : errors.identityNumber
+                            ? 'border-red-400 focus:ring-red-400 text-gray-800 bg-white focus:ring-1'
+                            : 'border-gray-200 focus:border-[#B8860B] focus:ring-[#B8860B] text-gray-800 bg-white focus:ring-1'
+                      }`}
+                    />
+                    {!isNotToDisclose && errors.identityNumber && (
+                      <p className="text-red-500 text-xs mt-1.5 font-medium">{errors.identityNumber}</p>
+                    )}
                   </>
                 ) : (
-                  <div className="text-sm font-semibold text-gray-800">{displayValue(profileData.identityNumber)}</div>
+                  <div className="text-sm font-semibold text-gray-800">
+                    {displayValue(
+                      profileData.identityType?.trim().toLowerCase() === 'not to disclose'
+                        ? ''
+                        : profileData.identityNumber
+                    )}
+                  </div>
                 )}
               </div>
             </div>

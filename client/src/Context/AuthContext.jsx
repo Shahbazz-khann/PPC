@@ -114,6 +114,18 @@ export const AuthProvider = ({ children }) => {
     };
   }, []);
 
+  const updateAuthUser = (partialUser) => {
+    if (!partialUser || typeof partialUser !== 'object') return;
+    setSession((prev) => {
+      const mergedUser = { ...(prev.user || {}), ...partialUser };
+      updateUser(mergedUser);
+      return {
+        ...prev,
+        user: mergedUser,
+      };
+    });
+  };
+
   const refreshUser = async () => {
     try {
       const response = await getCurrentUser();
@@ -136,6 +148,7 @@ export const AuthProvider = ({ children }) => {
     isAuthenticated: Boolean(session.token),
     login,
     logout,
+    updateAuthUser,
     refreshUser,
   };
 

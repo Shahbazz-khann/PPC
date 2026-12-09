@@ -1,13 +1,16 @@
-import React, { useState, useEffect } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import React, { useState, useEffect, useRef } from 'react';
+import { Link, useParams, useLocation } from 'react-router-dom';
 import { ChevronRight, MapPin, Calendar, CheckCircle2, Clock, User, Building, Home, MessageSquare, ShieldCheck, Loader2, AlertCircle } from 'lucide-react';
 import { getCustomerPropertyVisitById, submitCustomerPropertyVisitRemarks, resolveMediaUrl } from '../../../Services/customer.services';
 import { useTranslation } from 'react-i18next';
 
 const CustomerVisitDetails = () => {
   const { visitId } = useParams();
+  const location = useLocation();
   const { t } = useTranslation(['visits', 'common']);
   const [visit, setVisit] = useState(null);
+  const remarksSectionRef = useRef(null);
+  const remarksTextareaRef = useRef(null);
   
   // API State
   const [loading, setLoading] = useState(true);
@@ -42,6 +45,18 @@ const CustomerVisitDetails = () => {
       fetchVisitDetails();
     }
   }, [visitId]);
+
+  useEffect(() => {
+    if (!loading && visit && location.hash === '#remarks' && remarksSectionRef.current) {
+      const timer = setTimeout(() => {
+        remarksSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (remarksTextareaRef.current) {
+          remarksTextareaRef.current.focus({ preventScroll: true });
+        }
+      }, 100);
+      return () => clearTimeout(timer);
+    }
+  }, [loading, visit, location.hash]);
 
   if (loading) {
     return (
@@ -236,7 +251,7 @@ const CustomerVisitDetails = () => {
             </div>
 
             {/* 3. My Visitor Remarks */}
-            <div className="bg-white rounded-[20px] shadow-sm border border-gray-100 overflow-hidden">
+            <div id="remarks" ref={remarksSectionRef} className="bg-white rounded-[20px] shadow-sm border border-gray-100 overflow-hidden scroll-mt-24">
               <div className="p-4 sm:p-5 border-b border-gray-50 flex items-center gap-2">
                 <MessageSquare size={20} className="text-[#B8860B]" />
                 <h3 className="text-lg font-serif font-bold text-[#1a2b25]">{t('visits:myVisitorRemarks')}</h3>
@@ -259,6 +274,7 @@ const CustomerVisitDetails = () => {
                       <>
                         <label className="block text-sm font-bold text-gray-700">{t('visits:leaveNote')}</label>
                         <textarea 
+                          ref={remarksTextareaRef}
                           value={remarksInput}
                           onChange={(e) => setRemarksInput(e.target.value)}
                           placeholder={t('visits:leaveNotePlaceholder')}

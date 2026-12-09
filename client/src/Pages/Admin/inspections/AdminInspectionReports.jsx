@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   ClipboardCheck,
@@ -42,7 +42,6 @@ import {
 import {
   INITIAL_INSPECTIONS,
   INSPECTION_STATUSES,
-  CHECKLIST_STATUS_MAP,
   MOCK_AVAILABLE_PROPERTIES,
   MOCK_AVAILABLE_INSPECTORS
 } from './mockAdminInspections';
@@ -50,9 +49,6 @@ import {
 import {
   getAdminInspections,
   getAdminInspectionStats,
-  getAdminInspectionById,
-  updateAdminInspectionFindings,
-  updateAdminInspectionChecklistItem,
   getAdminInspectionOptions,
   createAdminInspection
 } from '../../../Services/admin.services';
@@ -109,6 +105,7 @@ const getInspectionStatusBadge = (status) => {
 
 const AdminInspectionReports = () => {
   const { t } = useTranslation(['admin', 'common']);
+  const navigate = useNavigate();
 
   // --- Main Dataset State ---
   const [inspections, setInspections] = useState([]);
@@ -124,19 +121,6 @@ const AdminInspectionReports = () => {
   const [viewMode, setViewMode] = useState('table'); // 'table' | 'grid'
   const [page, setPage] = useState(1);
   const pageSize = 8;
-
-  // --- 360° Inspection Report Detail Drawer ---
-  const [selectedInspection, setSelectedInspection] = useState(null);
-  const [drawerLoading, setDrawerLoading] = useState(false);
-  const [isEditingFindings, setIsEditingFindings] = useState(false);
-  const [editedFindings, setEditedFindings] = useState('');
-  const [isSavingFindings, setIsSavingFindings] = useState(false);
-
-  // --- Checklist item inline editing ---
-  const [editingChecklistId, setEditingChecklistId] = useState(null);
-  const [editChecklistStatus, setEditChecklistStatus] = useState(1);
-  const [editChecklistRemarks, setEditChecklistRemarks] = useState('');
-  const [isSavingChecklist, setIsSavingChecklist] = useState(false);
 
   // --- Schedule New Inspection Modal & Options ---
   const [scheduleModalOpen, setScheduleModalOpen] = useState(false);
@@ -275,125 +259,11 @@ const AdminInspectionReports = () => {
     return { total, verified, flagged, scheduled };
   }, [statsData, inspections]);
 
-  // Open Drawer and fetch full 360° checklist from backend
-  const handleOpenDrawer = async (item) => {
-    setSelectedInspection(item);
-    setEditedFindings(item.inspection_findings || '');
-    setIsEditingFindings(false);
-    setDrawerLoading(true);
-
-    try {
-      const res = await getAdminInspectionById(item.id);
-      if (res && res.data) {
-        setSelectedInspection(res.data);
-        setEditedFindings(res.data.inspection_findings || '');
-      }
-    } catch (err) {
-      console.warn('Failed to load full inspection details from API, using row summary:', err);
-    } finally {
-      setDrawerLoading(false);
-    }
-  };
-
-  // Super Admin: Direct Save Findings in Drawer with Backend PATCH
-  const handleSaveFindings = async () => {
-    if (!selectedInspection) return;
-    setIsSavingFindings(true);
-    try {
-      const res = await updateAdminInspectionFindings(selectedInspection.id, {
-        findings: editedFindings
-      });
-      const updated = res?.data || {
-        ...selectedInspection,
-        inspection_findings: editedFindings
-      };
-      setSelectedInspection(updated);
-      setInspections((prev) =>
-        prev.map((i) => (String(i.id) === String(selectedInspection.id) ? { ...i, inspection_findings: editedFindings } : i))
-      );
-      setIsEditingFindings(false);
-      showToast('Inspection findings updated successfully!');
-      fetchStats();
-    } catch (err) {
-      console.error('Error updating findings:', err);
-      setSelectedInspection((prev) => ({ ...prev, inspection_findings: editedFindings }));
-      setInspections((prev) =>
-        prev.map((i) => (String(i.id) === String(selectedInspection.id) ? { ...i, inspection_findings: editedFindings } : i))
-      );
-      setIsEditingFindings(false);
-      showToast('Inspection findings updated locally.');
-    } finally {
-      setIsSavingFindings(false);
-    }
-  };
-
-  // Super Admin: Start editing an individual checklist item
-  const handleStartEditChecklist = (ch) => {
-    setEditingChecklistId(ch.id);
-    setEditChecklistStatus(ch.status_id);
-    setEditChecklistRemarks(ch.remarks || '');
-  };
-
-  // Super Admin: Cancel editing checklist item
-  const handleCancelEditChecklist = () => {
-    setEditingChecklistId(null);
-  };
-
-  // Super Admin: Save checklist item status & remarks to PostgreSQL
-  const handleSaveChecklistItem = async (detailId) => {
-    if (!selectedInspection) return;
-    setIsSavingChecklist(true);
-    try {
-      const res = await updateAdminInspectionChecklistItem(selectedInspection.id, detailId, {
-        status_id: editChecklistStatus,
-        remarks: editChecklistRemarks,
-      });
-
-      // Update the checklist item in selectedInspection state
-      const updatedList = (selectedInspection.checklist || []).map((item) => {
-        if (String(item.id) === String(detailId)) {
-          return (
-            res?.data || {
-              ...item,
-              status_id: editChecklistStatus,
-              remarks: editChecklistRemarks,
-              status_label:
-                editChecklistStatus === 1
-                  ? 'Verified'
-                  : editChecklistStatus === 2
-                  ? 'Not Verified'
-                  : editChecklistStatus === 3
-                  ? 'Partially Verified'
-                  : 'Not Applicable',
-            }
-          );
-        }
-        return item;
-      });
-
-      setSelectedInspection((prev) => ({
-        ...prev,
-        checklist: updatedList,
-      }));
-
-      setEditingChecklistId(null);
-      showToast('Checklist item updated successfully!');
-
-      // Re-fetch parent inspection to update overall status (e.g. Verified vs Issues Flagged)
-      const freshParent = await getAdminInspectionById(selectedInspection.id);
-      if (freshParent?.data) {
-        setSelectedInspection(freshParent.data);
-      }
-
-      // Refresh background table and summary stats
-      fetchStats();
-      fetchInspections();
-    } catch (err) {
-      console.error('Error updating checklist item:', err);
-      showToast('Failed to update checklist item.');
-    } finally {
-      setIsSavingChecklist(false);
-    }
+  // Navigate to full Inspection Report Details page
+  const handleOpenInspectionPage = (item) => {
+    navigate(`/admin/inspection-reports/${item.id}`, {
+      state: { inspection: item }
+    });
   };
 
   // Handle Schedule Inspection Submit - Saved Live to PostgreSQL
@@ -816,7 +686,7 @@ const AdminInspectionReports = () => {
                         <tr
                           key={ins.id}
                           className="hover:bg-amber-50/20 transition-colors group cursor-pointer"
-                          onClick={() => handleOpenDrawer(ins)}
+                          onClick={() => handleOpenInspectionPage(ins)}
                         >
                           {/* Report ID & Date */}
                           <td className="py-3.5 px-5">
@@ -908,7 +778,7 @@ const AdminInspectionReports = () => {
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
-                                handleOpenDrawer(ins);
+                                handleOpenInspectionPage(ins);
                               }}
                               className="px-3 py-1.5 rounded-xl border border-gray-200 hover:border-[#C59B27] hover:bg-amber-50/40 text-gray-700 text-xs font-semibold transition-all inline-flex items-center gap-1 cursor-pointer"
                             >
@@ -975,7 +845,7 @@ const AdminInspectionReports = () => {
                 return (
                   <div
                     key={ins.id}
-                    onClick={() => handleOpenDrawer(ins)}
+                    onClick={() => handleOpenInspectionPage(ins)}
                     className="bg-white rounded-[24px] overflow-hidden border border-gray-100 shadow-sm hover:shadow-md hover:border-amber-200 transition-all cursor-pointer flex flex-col justify-between group"
                   >
                     <div>
@@ -1069,418 +939,6 @@ const AdminInspectionReports = () => {
           </div>
         )}
       </div>
-
-      {/* ========================================================================= */}
-      {/* 360° INSPECTION REPORT DRAWER                                             */}
-      {/* ========================================================================= */}
-      {selectedInspection && (
-        <div className="fixed inset-0 z-50 overflow-hidden bg-black/40 backdrop-blur-xs flex justify-end">
-          <div className="bg-white w-full max-w-2xl h-full shadow-2xl flex flex-col justify-between animate-in slide-in-from-right duration-300">
-            {/* Drawer Header */}
-            <div className="p-6 border-b border-gray-100 flex items-center justify-between bg-white sticky top-0 z-10">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 border border-amber-200 flex items-center justify-center">
-                  <ClipboardCheck size={20} className="text-[#C59B27]" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs font-bold text-[#1a2b25] bg-gray-100 px-2 py-0.5 rounded">
-                      {selectedInspection.formatted_id}
-                    </span>
-                    <span
-                      className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${
-                        getInspectionStatusBadge(selectedInspection.status).bg
-                      }`}
-                    >
-                      {selectedInspection.status}
-                    </span>
-                  </div>
-                  <h2 className="text-base font-bold text-gray-900 mt-1">
-                    Property Inspection Report
-                  </h2>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedInspection(null)}
-                className="w-8 h-8 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-gray-600 flex items-center justify-center transition-colors cursor-pointer"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            {/* Drawer Body Scrollable */}
-            <div className="p-6 overflow-y-auto space-y-6 flex-1">
-              {/* Target Property Card */}
-              <div className="bg-[#FAF8F3] rounded-2xl p-5 border border-gray-100 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
-                    Inspected Property Listing
-                  </span>
-                  <Link
-                    to="/admin/properties"
-                    className="text-xs font-bold text-[#C59B27] hover:underline inline-flex items-center gap-1"
-                  >
-                    Open in Properties <ExternalLink size={12} />
-                  </Link>
-                </div>
-                <div className="flex gap-3.5">
-                  <div className="w-20 h-20 rounded-xl overflow-hidden bg-gray-200 border border-gray-200 shrink-0">
-                    <img
-                      src={resolveMediaUrl(selectedInspection.property_image) || PropHouse}
-                      alt={selectedInspection.property_title}
-                      onError={(e) => {
-                        e.currentTarget.onerror = null;
-                        e.currentTarget.src = PropHouse;
-                      }}
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <span className="text-xs font-mono font-bold text-[#C59B27]">
-                      {selectedInspection.formatted_property_id} • {selectedInspection.property_type}
-                    </span>
-                    <h3 className="text-sm font-bold text-gray-900 leading-snug">
-                      {selectedInspection.property_title}
-                    </h3>
-                    <p className="text-xs text-gray-500 flex items-center gap-1">
-                      <MapPin size={12} className="text-gray-400" />
-                      {selectedInspection.society}, {selectedInspection.city}
-                    </p>
-                    <p className="text-xs font-bold text-emerald-700">
-                      PKR {selectedInspection.demand_amount}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Schedule vs Conducted Timings */}
-              <div className="grid grid-cols-2 gap-3">
-                <div className="p-4 rounded-xl border border-blue-200 bg-blue-50/50 space-y-1">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700 block">
-                    Scheduled Audit Slot
-                  </span>
-                  <p className="text-xs font-bold text-gray-900 flex items-center gap-1">
-                    <Calendar size={13} className="text-blue-600" />
-                    {formatDate(selectedInspection.inspection_scheduled_date)}
-                  </p>
-                  <p className="text-xs text-gray-600 flex items-center gap-1">
-                    <Clock size={12} className="text-gray-400" />
-                    {selectedInspection.inspection_scheduled_time || '11:00 AM'}
-                  </p>
-                </div>
-
-                <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50/50 space-y-1">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 block">
-                    Conducted & Verified
-                  </span>
-                  {selectedInspection.inspection_actual_date ? (
-                    <>
-                      <p className="text-xs font-bold text-gray-900 flex items-center gap-1">
-                        <CheckCircle2 size={13} className="text-emerald-600" />
-                        {formatDate(selectedInspection.inspection_actual_date)}
-                      </p>
-                      <p className="text-xs text-gray-600 flex items-center gap-1">
-                        <Clock size={12} className="text-gray-400" />
-                        {selectedInspection.inspection_actual_time || '11:15 AM'}
-                      </p>
-                    </>
-                  ) : (
-                    <p className="text-xs text-gray-400 italic pt-1">On-site walk pending</p>
-                  )}
-                </div>
-              </div>
-
-              {/* Assigned PPC Field Inspector */}
-              <div className="bg-gray-50 p-4 rounded-xl border border-gray-200 flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-amber-500/10 text-[#C59B27] flex items-center justify-center font-bold text-sm">
-                    <UserCheck size={20} />
-                  </div>
-                  <div>
-                    <h4 className="text-xs font-bold text-gray-900">{selectedInspection.employee_name}</h4>
-                    <p className="text-[11px] text-gray-500">{selectedInspection.employee_designation}</p>
-                    <p className="text-[10px] text-gray-400 font-mono mt-0.5">{selectedInspection.employee_mobile}</p>
-                  </div>
-                </div>
-
-                <div className="text-right">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">
-                    GPS Geotag
-                  </span>
-                  <span className="font-mono text-xs text-gray-600 font-semibold">
-                    {selectedInspection.gps_coordinates || '33.7294° N, 73.0551° E'}
-                  </span>
-                </div>
-              </div>
-
-              {/* Executive Summary & Findings (Super Admin Editable) */}
-              <div className="p-4 rounded-xl bg-gray-50 border border-gray-200 space-y-2">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-[#1a2b25]">
-                    <ShieldCheck size={14} className="text-emerald-600" />
-                    <span>Executive Inspection Findings:</span>
-                  </div>
-                  {!isEditingFindings ? (
-                    <button
-                      type="button"
-                      onClick={() => setIsEditingFindings(true)}
-                      className="inline-flex items-center gap-1 text-[11px] font-bold text-[#C59B27] hover:text-[#a07d1c] transition-colors cursor-pointer"
-                    >
-                      <Edit3 size={12} />
-                      {selectedInspection.inspection_findings ? 'Edit Findings' : '+ Add Findings'}
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setIsEditingFindings(false)}
-                      className="text-[11px] font-semibold text-gray-500 hover:text-gray-700 cursor-pointer"
-                    >
-                      Cancel
-                    </button>
-                  )}
-                </div>
-
-                {isEditingFindings ? (
-                  <div className="space-y-2.5 pt-1">
-                    <textarea
-                      rows={4}
-                      value={editedFindings}
-                      onChange={(e) => setEditedFindings(e.target.value)}
-                      placeholder="Write structural observations, wiring status, moisture levels, or findings..."
-                      className="w-full border border-gray-300 rounded-xl p-2.5 text-xs bg-white focus:ring-2 focus:ring-[#C59B27] focus:outline-none"
-                    />
-                    <div className="flex justify-end gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setIsEditingFindings(false)}
-                        className="px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-semibold text-gray-600 hover:bg-gray-100 cursor-pointer"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        type="button"
-                        disabled={isSavingFindings}
-                        onClick={handleSaveFindings}
-                        className="px-3.5 py-1.5 rounded-lg bg-[#1a2b25] hover:bg-[#253c34] text-white text-xs font-bold flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50"
-                      >
-                        {isSavingFindings ? (
-                          <>
-                            <Loader2 size={12} className="animate-spin text-[#C59B27]" />
-                            Saving...
-                          </>
-                        ) : (
-                          <>
-                            <Save size={12} />
-                            Save Findings
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <p className="text-xs text-gray-700 leading-relaxed font-medium">
-                    {selectedInspection.inspection_findings || (
-                      <span className="text-gray-400 italic">No inspection findings recorded yet.</span>
-                    )}
-                  </p>
-                )}
-              </div>
-
-              {/* Detailed Checklist Breakdown */}
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 block">
-                    Engineering Checklist Breakdown ({selectedInspection.checklist?.length || 0} Items)
-                  </span>
-                  <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                    Quality Controlled
-                  </span>
-                </div>
-
-                {drawerLoading ? (
-                  <div className="py-8 flex flex-col items-center justify-center text-gray-400 bg-[#FAF8F3] rounded-xl border border-dashed border-gray-200">
-                    <Loader2 className="w-5 h-5 text-[#C59B27] animate-spin mb-2" />
-                    <span className="text-xs font-semibold text-gray-600">Loading engineering checklist...</span>
-                  </div>
-                ) : (selectedInspection.checklist || []).length === 0 ? (
-                  <div className="py-6 text-center text-gray-400 bg-[#FAF8F3] rounded-xl border border-dashed border-gray-200">
-                    <p className="text-xs font-medium text-gray-500">Checklist pending inspection survey.</p>
-                  </div>
-                ) : (
-                  <div className="space-y-3">
-                    {(selectedInspection.checklist || []).map((ch) => {
-                      const statusConfig = CHECKLIST_STATUS_MAP[ch.status_id] || CHECKLIST_STATUS_MAP[1];
-                      const isEditingThis = editingChecklistId === ch.id;
-
-                      return (
-                        <div
-                          key={ch.id}
-                          className={`p-4 rounded-xl border transition-all ${
-                            isEditingThis
-                              ? 'border-[#C59B27] bg-amber-50/10 ring-2 ring-[#C59B27]/20 shadow-sm'
-                              : 'border-gray-200 bg-white shadow-xs hover:border-gray-300'
-                          }`}
-                        >
-                          {isEditingThis ? (
-                            <div className="space-y-3">
-                              <div className="flex items-center justify-between">
-                                <span className="text-[10px] font-bold uppercase text-gray-400 tracking-wider">
-                                  {ch.category}
-                                </span>
-                                <span className="text-[11px] font-bold text-[#C59B27] flex items-center gap-1">
-                                  <Edit3 size={12} /> Editing Item #{ch.id}
-                                </span>
-                              </div>
-
-                              <h4 className="text-xs font-bold text-gray-900">{ch.item_title}</h4>
-
-                              {/* Status Selector Pills */}
-                              <div>
-                                <label className="text-[10px] font-bold uppercase tracking-wider text-gray-500 block mb-1.5">
-                                  Select Verification Status:
-                                </label>
-                                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-                                  {[
-                                    { id: 1, label: 'Verified', color: 'bg-emerald-50 text-emerald-800 border-emerald-300' },
-                                    { id: 2, label: 'Not Verified', color: 'bg-rose-50 text-rose-800 border-rose-300' },
-                                    { id: 3, label: 'Partially Verified', color: 'bg-amber-50 text-amber-800 border-amber-300' },
-                                    { id: 4, label: 'Not Applicable', color: 'bg-gray-100 text-gray-800 border-gray-300' },
-                                  ].map((st) => (
-                                    <button
-                                      key={st.id}
-                                      type="button"
-                                      onClick={() => setEditChecklistStatus(st.id)}
-                                      className={`py-1.5 px-2 rounded-lg text-[11px] font-bold border transition-all cursor-pointer text-center ${
-                                        editChecklistStatus === st.id
-                                          ? `${st.color} ring-2 ring-[#C59B27] shadow-xs scale-102`
-                                          : 'bg-white text-gray-500 border-gray-200 hover:bg-gray-50'
-                                      }`}
-                                    >
-                                      {st.label}
-                                    </button>
-                                  ))}
-                                </div>
-                              </div>
-
-                              {/* Remarks Input */}
-                              <div>
-                                <label className="text-[10px] font-bold uppercase tracking-wider text-gray-500 block mb-1">
-                                  Remarks & Deficiencies:
-                                </label>
-                                <textarea
-                                  rows={2}
-                                  value={editChecklistRemarks}
-                                  onChange={(e) => setEditChecklistRemarks(e.target.value)}
-                                  placeholder="Enter observations, test results, or deficiency notes..."
-                                  className="w-full border border-gray-300 rounded-xl p-2.5 text-xs bg-white focus:ring-2 focus:ring-[#C59B27] focus:outline-none"
-                                />
-                              </div>
-
-                              {/* Action Buttons */}
-                              <div className="flex justify-end gap-2 pt-1">
-                                <button
-                                  type="button"
-                                  disabled={isSavingChecklist}
-                                  onClick={handleCancelEditChecklist}
-                                  className="px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-semibold text-gray-600 hover:bg-gray-100 cursor-pointer"
-                                >
-                                  Cancel
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={isSavingChecklist}
-                                  onClick={() => handleSaveChecklistItem(ch.id)}
-                                  className="px-3.5 py-1.5 rounded-lg bg-[#1a2b25] hover:bg-[#253c34] text-white text-xs font-bold flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50"
-                                >
-                                  {isSavingChecklist ? (
-                                    <>
-                                      <Loader2 size={12} className="animate-spin text-[#C59B27]" />
-                                      Saving...
-                                    </>
-                                  ) : (
-                                    <>
-                                      <Save size={12} />
-                                      Save Status & Remarks
-                                    </>
-                                  )}
-                                </button>
-                              </div>
-                            </div>
-                          ) : (
-                            <div className="space-y-1.5">
-                              <div className="flex items-center justify-between">
-                                <span className="text-[10px] font-bold uppercase text-gray-400 tracking-wider">
-                                  {ch.category}
-                                </span>
-                                <div className="flex items-center gap-2">
-                                  <span
-                                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${statusConfig.color}`}
-                                  >
-                                    {statusConfig.label}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleStartEditChecklist(ch)}
-                                    className="inline-flex items-center gap-1 text-[11px] font-bold text-[#C59B27] hover:underline cursor-pointer"
-                                  >
-                                    <Edit3 size={11} />
-                                    Edit
-                                  </button>
-                                </div>
-                              </div>
-                              <h4 className="text-xs font-bold text-gray-900">{ch.item_title}</h4>
-                              <p className="text-[11px] text-gray-600 leading-relaxed">
-                                {ch.remarks || <span className="text-gray-400 italic">No remarks recorded.</span>}
-                              </p>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-
-              {/* Verifier Sign-off & Quality Assurance */}
-              <div className="p-4 rounded-xl bg-amber-50/50 border border-amber-200 flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-[#1a2b25] text-white flex items-center justify-center">
-                    <ShieldCheck size={18} className="text-[#C59B27]" />
-                  </div>
-                  <div>
-                    <h5 className="text-xs font-bold text-gray-900">PPC Engineering Seal</h5>
-                    <p className="text-[10px] text-gray-500">Verified by Super Admin • Quality Assurance Cleared</p>
-                  </div>
-                </div>
-                <span className="text-[10px] font-mono text-gray-400">
-                  ID: #{selectedInspection.id}
-                </span>
-              </div>
-            </div>
-
-            {/* Drawer Bottom Action Bar */}
-            <div className="p-5 border-t border-gray-100 bg-white sticky bottom-0 flex items-center justify-between gap-3">
-              <button
-                type="button"
-                onClick={() => setSelectedInspection(null)}
-                className="px-4 py-2.5 rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50 text-xs font-semibold transition-colors cursor-pointer"
-              >
-                Close Drawer
-              </button>
-
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="px-4 py-2.5 rounded-xl bg-[#1a2b25] hover:bg-[#253c34] text-white text-xs font-bold transition-colors shadow-sm flex items-center gap-1.5 cursor-pointer"
-              >
-                <Printer size={14} className="text-[#C59B27]" />
-                Print Inspection Report
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* ========================================================================= */}
       {/* SCHEDULE NEW INSPECTION MODAL                                             */}

@@ -1,8 +1,13 @@
 {
   "inspected": "Inspected",
+  "scheduled": "Scheduled",
   "inspectionDate": "Inspection Date",
   "inspectionTime": "Inspection Time",
+  "scheduledDate": "Scheduled Date",
+  "scheduledTime": "Scheduled Time",
   "inspectedBy": "Inspected By",
+  "assignedInspector": "Assigned Inspector",
+  "scheduledInspectionNotice": "This on-site inspection is scheduled. Detailed findings and checklist results will appear once the inspection is completed.",
   "inspectorInfoUnavailable": "Inspector info unavailable",
   "viewInspectionReport": "View Inspection Report",
   "inspectionReports": "Inspection Reports",

@@ -43,6 +43,8 @@ const CustomerInspectionDetails = () => {
       case 'Needs Attention':
       case 'Partially Verified':
         return { bg: 'bg-[#FFF4E5]', text: 'text-[#B8860B]', border: 'border-[#B8860B]/20', icon: <AlertCircle size={16} /> };
+      case 'Not Verified':
+        return { bg: 'bg-red-50', text: 'text-red-700', border: 'border-red-200', icon: <AlertCircle size={16} /> };
       default:
         return { bg: 'bg-gray-100', text: 'text-gray-500', border: 'border-gray-200', icon: <HelpCircle size={16} /> };
     }
@@ -77,6 +79,9 @@ const CustomerInspectionDetails = () => {
   }
 
   // Derived properties safely
+  const isCompleted = Boolean(report.inspectionDate) && report.status !== 'Scheduled';
+  const displayDate = isCompleted ? report.inspectionDate : report.scheduledDate;
+  const displayTime = isCompleted ? report.inspectionTime : report.scheduledTime;
   const propertyTitle = [report.property?.propertyType, report.property?.societyName].filter(Boolean).join(' in ') || t('inspectionReports:unknownProperty');
   const propertyLocation = [report.property?.societyName, report.property?.cityName].filter(Boolean).join(', ') || t('inspectionReports:noLocation');
   const imageSrc = report.property?.imageUrl ? resolveMediaUrl(report.property.imageUrl) : '/placeholder-image.jpg';
@@ -107,6 +112,15 @@ const CustomerInspectionDetails = () => {
             <div className="flex-1">
               <div className="flex items-center gap-3 mb-2">
                 <span className="text-sm font-bold text-gray-500 tracking-wide uppercase">{report.inspectionId}</span>
+                {isCompleted ? (
+                  <span className="px-3 py-1 bg-[#EAF3EE] text-[#1E5631] text-[11px] font-bold uppercase tracking-wider rounded-full border border-[#1E5631]/20 flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#1E5631]"></span> {t('inspectionReports:inspected')}
+                  </span>
+                ) : (
+                  <span className="px-3 py-1 bg-[#FFF4E5] text-[#B8860B] text-[11px] font-bold uppercase tracking-wider rounded-full border border-[#B8860B]/20 flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#B8860B]"></span> {t('inspectionReports:scheduled')}
+                  </span>
+                )}
               </div>
               
               <h1 className="text-3xl sm:text-4xl font-serif font-bold text-[#1a2b25] mb-2">
@@ -114,13 +128,22 @@ const CustomerInspectionDetails = () => {
               </h1>
               
               <p className="text-sm font-semibold text-gray-600 flex flex-wrap items-center gap-2">
-                <Calendar size={14} className="text-gray-400" /> {report.inspectionDate || 'N/A'}
+                <Calendar size={14} className="text-gray-400" /> {displayDate || 'N/A'}
                 <span className="w-1.5 h-1.5 rounded-full bg-gray-300 mx-1"></span>
                 <Home size={14} className="text-gray-400" /> {propertyTitle}
               </p>
             </div>
           </div>
         </div>
+
+        {!isCompleted && (
+          <div className="bg-[#FFF4E5]/70 border border-[#B8860B]/30 rounded-2xl p-4 flex items-start gap-3">
+            <Clock size={18} className="text-[#B8860B] shrink-0 mt-0.5" />
+            <p className="text-sm font-semibold text-[#8a6508]">
+              {t('inspectionReports:scheduledInspectionNotice')}
+            </p>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           
@@ -139,21 +162,29 @@ const CustomerInspectionDetails = () => {
                   <span className="text-sm font-bold text-gray-800">{report.inspectionId}</span>
                 </div>
                 <div>
-                  <span className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">{t('inspectionReports:inspectionDate')}</span>
-                  <span className="text-sm font-bold text-gray-800">{report.inspectionDate || 'N/A'}</span>
+                  <span className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">
+                    {isCompleted ? t('inspectionReports:inspectionDate') : t('inspectionReports:scheduledDate')}
+                  </span>
+                  <span className="text-sm font-bold text-gray-800">{displayDate || 'N/A'}</span>
                 </div>
                 <div>
-                  <span className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">{t('inspectionReports:inspectionTime')}</span>
-                  <span className="text-sm font-bold text-gray-800">{report.inspectionTime || 'N/A'}</span>
+                  <span className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">
+                    {isCompleted ? t('inspectionReports:inspectionTime') : t('inspectionReports:scheduledTime')}
+                  </span>
+                  <span className="text-sm font-bold text-gray-800">{displayTime || 'N/A'}</span>
                 </div>
                 <div className="col-span-2 sm:col-span-3 pt-4 border-t border-gray-50">
-                  <span className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">{t('inspectionReports:inspectedBy')}</span>
+                  <span className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">
+                    {isCompleted ? t('inspectionReports:inspectedBy') : t('inspectionReports:assignedInspector')}
+                  </span>
                   <span className="text-sm font-bold text-[#1E5631] flex items-center gap-2">
                     <User size={16} /> 
                     {report.inspectedBy ? (
                       <>
                         {report.inspectedBy.name}
-                        <span className="text-xs text-gray-500 font-medium ml-1 rtl:mr-1 rtl:ml-0">({report.inspectedBy.designation})</span>
+                        {report.inspectedBy.designation && (
+                          <span className="text-xs text-gray-500 font-medium ml-1 rtl:mr-1 rtl:ml-0">({report.inspectedBy.designation})</span>
+                        )}
                       </>
                     ) : (
                       <span className="text-gray-500 font-normal text-sm">{t('inspectionReports:inspectorInformationUnavailable')}</span>
@@ -209,7 +240,12 @@ const CustomerInspectionDetails = () => {
                     const style = getStatusStyle(item.status);
                     return (
                       <div key={idx} className="bg-gray-50/50 rounded-xl p-5 border border-gray-100 flex flex-col sm:flex-row gap-4 justify-between items-start">
-                        <div className="flex-1 space-y-2">
+                        <div className="flex-1 space-y-1.5">
+                          {item.category && (
+                            <span className="block text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                              {item.category}
+                            </span>
+                          )}
                           <h4 className="text-sm font-bold text-gray-800">{item.item}</h4>
                           {item.remarks ? (
                             <p className="text-xs font-medium text-gray-600 leading-relaxed max-w-xl">
